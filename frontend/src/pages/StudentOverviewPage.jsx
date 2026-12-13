@@ -66,7 +66,6 @@ export default function StudentOverviewPage({
   }
 
   const createdDate = project.created_at ? String(project.created_at).slice(0, 10) : '';
-  const pct = Math.round(Number(project.progress_percent || 0));
 
   const checklist = getChecklistItems(project);
   const totalChecklist = checklist.length;
@@ -75,6 +74,7 @@ export default function StudentOverviewPage({
     logByPhase[Number(l.week_number)] = l;
   });
   const tickedCount = checklist.filter((item) => Boolean(logByPhase[item.id])).length;
+  const pct = totalChecklist > 0 ? Math.round((tickedCount / totalChecklist) * 100) : 0;
   const verifiedCount = checklist.filter(
     (item) => (logByPhase[item.id]?.faculty_status || '').toLowerCase() === 'verified'
   ).length;
@@ -166,7 +166,7 @@ export default function StudentOverviewPage({
                   type="button"
                   onClick={copyInviteCode}
                   className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-1 rounded-full text-[11px] font-mono font-semibold text-blue-200 transition cursor-pointer"
-                  title="Share invite code with your Faculty Advisor"
+                  title="Share invite code with your Project Mentor"
                 >
                   Invite Code: {project.invite_code}
                   {copiedCode ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}

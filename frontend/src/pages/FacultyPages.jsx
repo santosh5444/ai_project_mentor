@@ -6,13 +6,15 @@ import {
   Circle,
   Clock,
   CornerDownRight,
+  Download,
   KeyRound,
   Link2,
+  RefreshCw,
   RotateCcw,
   Save,
   Search,
 } from 'lucide-react';
-import { apiRequest, buildProjectNumberMap, getChecklistItems, isSameCollege } from '../api';
+import { apiRequest, buildProjectNumberMap, downloadProjectExport, getChecklistItems, isSameCollege } from '../api';
 import StatusBadge from '../components/StatusBadge';
 
 function EvaluationStudio({ project, logs, onLogsUpdated, onProjectUpdated }) {
@@ -106,11 +108,26 @@ function EvaluationStudio({ project, logs, onLogsUpdated, onProjectUpdated }) {
   return (
     <div className="pt-4 border-t border-slate-200 mt-4 space-y-4">
       {project.project_idea && (
-        <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-700">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-            Project Concept Statement
+        <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-700 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Project Concept Statement
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                downloadProjectExport(
+                  project.id,
+                  'docx',
+                  `${project.title.replace(/\s+/g, '_')}_Report.docx`
+                ).catch((err) => setVerifyErr(err.message || 'Export failed'))
+              }
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 cursor-pointer"
+            >
+              <Download className="w-3 h-3" /> Blueprint Report (.docx)
+            </button>
           </div>
-          {project.project_idea}
+          <p>{project.project_idea}</p>
         </div>
       )}
 
@@ -162,13 +179,13 @@ function EvaluationStudio({ project, logs, onLogsUpdated, onProjectUpdated }) {
                         ) : (
                           <Circle className="w-4 h-4 text-slate-400 shrink-0" />
                         )}
-                        <span className="text-xs font-bold text-slate-900 truncate inline-flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-slate-900 leading-snug">
                           {isSub ? (
-                            <span className="text-[10px] font-bold uppercase text-slate-400 inline-flex items-center gap-0.5">
+                            <span className="text-[10px] font-bold uppercase text-slate-400 inline-flex items-center gap-0.5 mr-1.5">
                               <CornerDownRight className="w-3 h-3" /> Sub-task:
                             </span>
                           ) : (
-                            <span className="text-slate-500">Step {topIdx}:</span>
+                            <span className="text-slate-500 mr-1.5">Step {topIdx}:</span>
                           )}
                           {item.title}
                         </span>
@@ -373,8 +390,15 @@ export function FacultyTeamsPage({ user }) {
 
   const totalCount = projects.length;
   const projectNumbers = buildProjectNumberMap(projects);
+  const getProjectPct = (p) => {
+    const cl = getChecklistItems(p);
+    const validIds = new Set(cl.map((i) => i.id));
+    const pLogs = logsByProject[String(p.id)] || [];
+    const ticked = pLogs.filter((l) => validIds.has(Number(l.week_number))).length;
+    return cl.length > 0 ? Math.round((ticked / cl.length) * 100) : 0;
+  };
   const avgProg = totalCount
-    ? Math.round(projects.reduce((s, p) => s + Number(p.progress_percent || 0), 0) / totalCount)
+    ? Math.round(projects.reduce((s, p) => s + getProjectPct(p), 0) / totalCount)
     : 0;
   const revCount = projects.filter((p) => p.status === 'Needs Revision').length;
   const clearedCount = projects.filter((p) => p.sign_off_date).length;
@@ -404,24 +428,34 @@ export function FacultyTeamsPage({ user }) {
           </p>
         </div>
 
-        <form onSubmit={handleJoinCode} className="flex items-center gap-2">
-          <div className="relative">
-            <KeyRound className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={inviteCode}
-              onChange={(e) => setInviteCode(e.target.value)}
-              placeholder="Join code PRJ-XXXX"
-              className="rounded-xl border border-slate-300 bg-white pl-8 pr-3 py-2 text-xs font-mono uppercase focus:outline-none focus:border-blue-600"
-            />
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <form onSubmit={handleJoinCode} className="flex items-center gap-2">
+            <div className="relative">
+              <KeyRound className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+                placeholder="Join code PRJ-XXXX"
+                className="rounded-xl border border-slate-300 bg-white pl-8 pr-3 py-2 text-xs font-mono uppercase focus:outline-none focus:border-blue-600"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 cursor-pointer"
+            >
+              Connect
+            </button>
+          </form>
           <button
-            type="submit"
-            className="rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 cursor-pointer"
+            type="button"
+            onClick={() => loadTeams(true)}
+            title="Sync latest student checklist updates"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
           >
-            Connect
+            <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
-        </form>
+        </div>
       </div>
 
       {joinMsg && (
@@ -532,9 +566,7 @@ export function FacultyTeamsPage({ user }) {
                     <p className="text-xs text-slate-600 mt-1">
                       Team: <strong>{p.team_members || p.student_name}</strong>
                       {p.student_college ? ` (${p.student_college})` : ''} &nbsp;•&nbsp; Progress:{' '}
-                      <span className="tabular-nums font-semibold">
-                        {Math.round(Number(p.progress_percent || 0))}%
-                      </span>{' '}
+                      <span className="tabular-nums font-semibold">{getProjectPct(p)}%</span>{' '}
                       &nbsp;•&nbsp; Verified:{' '}
                       <strong className="tabular-nums text-emerald-700">
                         {verifiedCount}/{pChecklist.length}

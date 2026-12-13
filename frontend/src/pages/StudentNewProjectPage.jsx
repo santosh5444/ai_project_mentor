@@ -83,7 +83,7 @@ export default function StudentNewProjectPage({ user, onProjectCreated }) {
         </div>
         <h1 className="text-2xl font-extrabold">Propose New Capstone Project</h1>
         <p className="text-sm text-slate-300 mt-1.5 max-w-3xl leading-relaxed">
-          Describe your project concept in 2–3 lines and choose your faculty advisor. Specialized agents will generate your feasibility evaluation, scope, tech stack, risk matrix, architecture diagram, and 8-phase execution timeline.
+          Describe your project concept in 2–3 lines and choose your project mentor (faculty or industry mentor). Specialized agents will generate your feasibility evaluation, scope, tech stack, risk matrix, architecture diagram, and 8-phase execution timeline.
         </p>
       </div>
 
