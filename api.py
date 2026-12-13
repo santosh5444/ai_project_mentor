@@ -195,12 +195,26 @@ class VivaStepRequest(BaseModel):
     user_answer: str = ""
 
 
+class MilestoneToggleRequest(BaseModel):
+    phase_number: int = Field(..., ge=1, le=8)
+    phase_name: str = ""
+    completed: bool = True
+    note: str = ""
+    github_link: str = ""
+
+
+class MilestoneVerifyRequest(BaseModel):
+    phase_number: int = Field(..., ge=1, le=8)
+    status: str = Field(..., pattern="^(Verified|Needs Revision|Pending Verification)$")
+    comment: str = ""
+
+
 class FacultyEvaluateRequest(BaseModel):
     feedback: str = ""
     status: str = "In Progress"
     action_items: str = ""
-    faculty_score: int = Field(..., ge=0, le=100)
-    score_breakdown: Dict[str, int]
+    faculty_score: Optional[int] = Field(default=None, ge=0, le=100)
+    score_breakdown: Dict[str, int] = Field(default_factory=dict)
     grant_sign_off: bool = False
 
 
@@ -389,6 +403,26 @@ def export_project(project_id: int, fmt: str, user: Dict[str, Any] = Depends(get
     raise HTTPException(status_code=400, detail="Unsupported export format. Use docx, pptx, or md.")
 
 
+@app.post("/api/projects/{project_id}/milestones")
+def toggle_project_milestone(
+    project_id: int,
+    req: MilestoneToggleRequest,
+    user: Dict[str, Any] = Depends(get_current_user),
+):
+    authorize_project_access(project_id, user, require_owner=True)
+    default_phase = next((p["name"] for p in PHASES if p["number"] == req.phase_number), f"Phase {req.phase_number}")
+    result = database.toggle_milestone_phase(
+        project_id=project_id,
+        phase_number=req.phase_number,
+        phase_name=req.phase_name.strip() or default_phase,
+        completed=req.completed,
+        note=req.note,
+        github_link=req.github_link,
+    )
+    result["logs"] = [serialize_dates(l) for l in result["logs"]]
+    return result
+
+
 @app.post("/api/projects/{project_id}/audit")
 async def submit_code_audit(
     project_id: int,
@@ -566,6 +600,26 @@ def faculty_logs_batch(
     return {"logs_by_project": serialized}
 
 
+@app.post("/api/faculty/projects/{project_id}/verify-milestone")
+def faculty_verify_milestone(
+    project_id: int,
+    req: MilestoneVerifyRequest,
+    user: Dict[str, Any] = Depends(get_current_user),
+):
+    require_mentor(user)
+    authorize_project_access(project_id, user)
+    ok = database.verify_milestone_log(
+        project_id=project_id,
+        phase_number=req.phase_number,
+        faculty_status=req.status,
+        faculty_comment=req.comment,
+    )
+    if not ok:
+        raise HTTPException(status_code=400, detail="Student has not marked this milestone completed yet")
+    logs = [serialize_dates(l) for l in database.get_progress_logs(project_id)]
+    return {"ok": True, "logs": logs}
+
+
 @app.post("/api/faculty/projects/{project_id}/evaluate")
 def faculty_evaluate(
     project_id: int,
@@ -582,7 +636,7 @@ def faculty_evaluate(
         status=req.status,
         action_items=req.action_items,
         faculty_score=req.faculty_score,
-        score_breakdown=json.dumps(req.score_breakdown),
+        score_breakdown=json.dumps(req.score_breakdown) if req.score_breakdown else "",
         grant_sign_off=req.grant_sign_off,
     )
     return {"ok": True}

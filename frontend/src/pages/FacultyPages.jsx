@@ -1,22 +1,20 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, KeyRound, Save, Search } from 'lucide-react';
-import { apiRequest, isSameCollege } from '../api';
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Circle,
+  Clock,
+  KeyRound,
+  Link2,
+  RotateCcw,
+  Save,
+  Search,
+} from 'lucide-react';
+import { PHASES, apiRequest, isSameCollege } from '../api';
 import StatusBadge from '../components/StatusBadge';
-import MarkdownView from '../components/MarkdownView';
 
 function EvaluationStudio({ project, logs, onSaved }) {
-  const breakdown = (() => {
-    try {
-      return JSON.parse(project.faculty_score_breakdown || '{}');
-    } catch {
-      return {};
-    }
-  })();
-
-  const [mCode, setMCode] = useState(breakdown.implementation ?? 30);
-  const [mSrs, setMSrs] = useState(breakdown.srs ?? 22);
-  const [mTest, setMTest] = useState(breakdown.testing ?? 18);
-  const [mViva, setMViva] = useState(breakdown.viva ?? 18);
   const [feedback, setFeedback] = useState(project.faculty_feedback || '');
   const [actionItems, setActionItems] = useState(project.supervisor_action_items || '');
   const [status, setStatus] = useState(project.status || 'In Progress');
@@ -24,7 +22,35 @@ function EvaluationStudio({ project, logs, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
 
-  const totalScore = mCode + mSrs + mTest + mViva;
+  const [phaseComments, setPhaseComments] = useState({});
+  const [verifyingPhase, setVerifyingPhase] = useState(null);
+  const [verifyErr, setVerifyErr] = useState('');
+
+  const logByPhase = {};
+  (logs || []).forEach((l) => {
+    logByPhase[Number(l.week_number)] = l;
+  });
+
+  const handleVerifyPhase = async (phaseNumber, nextStatus) => {
+    setVerifyErr('');
+    setVerifyingPhase(phaseNumber);
+    try {
+      const comment = phaseComments[phaseNumber] ?? logByPhase[phaseNumber]?.faculty_comment ?? '';
+      await apiRequest(`/api/faculty/projects/${project.id}/verify-milestone`, {
+        method: 'POST',
+        body: {
+          phase_number: phaseNumber,
+          status: nextStatus,
+          comment,
+        },
+      });
+      await onSaved();
+    } catch (err) {
+      setVerifyErr(err.message || 'Failed to update milestone verification.');
+    } finally {
+      setVerifyingPhase(null);
+    }
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -37,13 +63,13 @@ function EvaluationStudio({ project, logs, onSaved }) {
           feedback,
           status,
           action_items: actionItems,
-          faculty_score: totalScore,
-          score_breakdown: { implementation: mCode, srs: mSrs, testing: mTest, viva: mViva },
+          faculty_score: null,
+          score_breakdown: {},
           grant_sign_off: grantSignOff,
         },
       });
-      setNotice(`Saved evaluation — ${totalScore}/100`);
-      onSaved();
+      setNotice('Saved mentor review and updated student view.');
+      await onSaved();
     } finally {
       setSaving(false);
     }
@@ -60,92 +86,143 @@ function EvaluationStudio({ project, logs, onSaved }) {
         </div>
       )}
 
+      {verifyErr && (
+        <div className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">{verifyErr}</div>
+      )}
+
       <div className="grid lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-6 space-y-3">
+        {/* Student Ticked Milestones for Verification */}
+        <div className="lg:col-span-7 space-y-2.5">
           <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Submitted Code &amp; Technical Audits
+            Student Progress Checklist &amp; Verification
           </h4>
-          {logs && logs.length > 0 ? (
-            <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
-              {[...logs].reverse().map((l) => (
-                <div key={l.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-800">
-                    <span>
-                      Week {l.week_number}: {l.phase_name}
-                    </span>
-                    <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-md tabular-nums">
-                      Score: {l.ai_score}/100
-                    </span>
+
+          <div className="space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
+            {PHASES.map((phase) => {
+              const log = logByPhase[phase.number];
+              const isTicked = Boolean(log);
+              const fStatus = log?.faculty_status || 'Pending Verification';
+              const isVerified = isTicked && fStatus.toLowerCase() === 'verified';
+              const isRevision = isTicked && fStatus.toLowerCase().includes('revision');
+              const cleanTitle = phase.name.split(': ').slice(1).join(': ');
+              const isBusy = verifyingPhase === phase.number;
+
+              return (
+                <div
+                  key={phase.number}
+                  className={`rounded-xl border p-3.5 space-y-2 ${
+                    isVerified
+                      ? 'bg-emerald-50/50 border-emerald-200'
+                      : isRevision
+                      ? 'bg-red-50/50 border-red-200'
+                      : isTicked
+                      ? 'bg-amber-50/40 border-amber-200'
+                      : 'bg-slate-50 border-slate-200 opacity-70'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {isVerified ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      ) : isTicked ? (
+                        <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                      ) : (
+                        <Circle className="w-4 h-4 text-slate-400 shrink-0" />
+                      )}
+                      <span className="text-xs font-bold text-slate-900 truncate">
+                        Phase {phase.number}: {cleanTitle}
+                      </span>
+                    </div>
+                    <StatusBadge status={isTicked ? fStatus : 'Not Started'} />
                   </div>
-                  <p className="text-xs text-slate-600">{l.tasks_completed}</p>
-                  {l.submitted_code && (
-                    <pre className="rounded-lg bg-slate-900 text-slate-100 p-2.5 text-[11px] overflow-x-auto font-mono">
-                      {l.submitted_code}
-                    </pre>
+
+                  {isTicked && (
+                    <div className="space-y-2 pl-6">
+                      {log.tasks_completed && log.tasks_completed !== `Completed ${phase.name}` && (
+                        <p className="text-xs text-slate-700">{log.tasks_completed}</p>
+                      )}
+                      {log.github_link && (
+                        <a
+                          href={log.github_link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline"
+                        >
+                          <Link2 className="w-3.5 h-3.5" /> {log.github_link}
+                        </a>
+                      )}
+
+                      <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={phaseComments[phase.number] ?? log.faculty_comment ?? ''}
+                          onChange={(e) =>
+                            setPhaseComments((prev) => ({ ...prev, [phase.number]: e.target.value }))
+                          }
+                          placeholder="Optional verification note..."
+                          className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-blue-600"
+                        />
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleVerifyPhase(phase.number, 'Verified')}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-60 ${
+                              isVerified
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+                            }`}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {isVerified ? 'Verified' : 'Verify'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleVerifyPhase(phase.number, 'Needs Revision')}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-60 ${
+                              isRevision
+                                ? 'bg-red-600 text-white'
+                                : 'bg-white text-red-700 border border-red-200 hover:bg-red-50'
+                            }`}
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            Revision
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   )}
-                  {l.code_audit && <MarkdownView content={l.code_audit.slice(0, 500)} />}
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
-              No weekly code submissions recorded yet.
-            </div>
-          )}
+              );
+            })}
+          </div>
         </div>
 
-        <form onSubmit={handleSave} className="lg:col-span-6 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">Mentor Evaluation Rubric</h4>
-            <span className="text-xs font-extrabold text-slate-900 bg-white border border-slate-200 px-2.5 py-1 rounded-lg tabular-nums">
-              {totalScore} / 100 Marks
-            </span>
-          </div>
-
-          <div className="space-y-2.5 text-xs">
-            {[
-              { label: 'Code Implementation & Modularity', max: 35, val: mCode, set: setMCode },
-              { label: 'SRS, Scope & Architecture', max: 25, val: mSrs, set: setMSrs },
-              { label: 'Testing & Validation', max: 20, val: mTest, set: setMTest },
-              { label: 'Viva Readiness & Documentation', max: 20, val: mViva, set: setMViva },
-            ].map((r) => (
-              <div key={r.label}>
-                <div className="flex justify-between font-semibold text-slate-700">
-                  <span>{r.label}</span>
-                  <span className="tabular-nums">
-                    {r.val} / {r.max}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={r.max}
-                  value={r.val}
-                  onChange={(e) => r.set(Number(e.target.value))}
-                  className="w-full accent-slate-900 cursor-pointer"
-                />
-              </div>
-            ))}
-          </div>
+        {/* Overall Mentor Verification & Sign-Off */}
+        <form onSubmit={handleSave} className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 h-fit">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+            Mentor Review &amp; Viva Clearance
+          </h4>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Mentor Remarks</label>
             <textarea
-              rows={2}
+              rows={3}
               value={feedback}
               onChange={(e) => setFeedback(e.target.value)}
-              placeholder="Assessment feedback for the student team..."
+              placeholder="Verification notes or feedback for the student team..."
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Mandatory Action Items</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Action Items (Optional)</label>
             <textarea
               rows={2}
               value={actionItems}
               onChange={(e) => setActionItems(e.target.value)}
-              placeholder="1. Add unit test suite&#10;2. Sanitize database inputs"
+              placeholder="Any follow-up items before final clearance..."
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
             />
           </div>
@@ -185,7 +262,7 @@ function EvaluationStudio({ project, logs, onSaved }) {
             className="w-full flex items-center justify-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-2.5 cursor-pointer disabled:opacity-60"
           >
             <Save className="w-3.5 h-3.5" />
-            {saving ? 'Saving Evaluation...' : 'Save Review & Notify Student'}
+            {saving ? 'Saving Review...' : 'Save Review & Notify Student'}
           </button>
         </form>
       </div>
@@ -375,6 +452,11 @@ export function FacultyTeamsPage({ user }) {
         <div className="space-y-4">
           {filtered.map((p) => {
             const isOpen = openId === p.id;
+            const pLogs = logsByProject[String(p.id)] || [];
+            const verifiedCount = pLogs.filter(
+              (l) => (l.faculty_status || '').toLowerCase() === 'verified'
+            ).length;
+
             return (
               <div
                 key={p.id}
@@ -383,7 +465,9 @@ export function FacultyTeamsPage({ user }) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-base font-extrabold text-slate-900 flex flex-wrap items-center gap-2">
-                      <span>#{p.id} — {p.title}</span>
+                      <span>
+                        #{p.id} — {p.title}
+                      </span>
                       {p.student_college && user.college && !isSameCollege(p.student_college, user.college) && (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
                           External ({p.student_college})
@@ -392,10 +476,12 @@ export function FacultyTeamsPage({ user }) {
                     </h3>
                     <p className="text-xs text-slate-600 mt-1">
                       Team: <strong>{p.team_members || p.student_name}</strong>
-                      {p.student_college ? ` (${p.student_college})` : ''} &nbsp;•&nbsp; Phase{' '}
-                      {p.current_phase}/8 &nbsp;•&nbsp; Progress:{' '}
-                      <span className="tabular-nums">{Math.round(Number(p.progress_percent || 0))}%</span> &nbsp;•&nbsp;
-                      Score: <strong className="tabular-nums">{p.faculty_score ?? 'Pending'}/100</strong>
+                      {p.student_college ? ` (${p.student_college})` : ''} &nbsp;•&nbsp; Progress:{' '}
+                      <span className="tabular-nums font-semibold">
+                        {Math.round(Number(p.progress_percent || 0))}%
+                      </span>{' '}
+                      &nbsp;•&nbsp; Verified:{' '}
+                      <strong className="tabular-nums text-emerald-700">{verifiedCount}/8</strong>
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -406,18 +492,12 @@ export function FacultyTeamsPage({ user }) {
                       className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer"
                     >
                       {isOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                      Evaluate
+                      Verify Progress
                     </button>
                   </div>
                 </div>
 
-                {isOpen && (
-                  <EvaluationStudio
-                    project={p}
-                    logs={logsByProject[String(p.id)] || []}
-                    onSaved={loadTeams}
-                  />
-                )}
+                {isOpen && <EvaluationStudio project={p} logs={pLogs} onSaved={loadTeams} />}
               </div>
             );
           })}

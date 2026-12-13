@@ -3,10 +3,11 @@ import {
   CheckCircle2,
   Clock,
   Circle,
+  AlertCircle,
   Pencil,
   Check,
   Copy,
-  Award,
+  ShieldCheck,
   Users,
   Trash2,
   Layers,
@@ -16,7 +17,6 @@ import {
 } from 'lucide-react';
 import { PHASES, apiRequest, formatFacultyOption, isSameCollege, sortFacultyByCollege } from '../api';
 import StatusBadge from '../components/StatusBadge';
-import VelocityChart from '../components/VelocityChart';
 
 export default function StudentOverviewPage({
   project,
@@ -67,13 +67,21 @@ export default function StudentOverviewPage({
   const createdDate = project.created_at ? String(project.created_at).slice(0, 10) : '';
   const pct = Math.round(Number(project.progress_percent || 0));
 
-  const rubric = (() => {
-    try {
-      return JSON.parse(project.faculty_score_breakdown || '{}');
-    } catch {
-      return {};
-    }
-  })();
+  const logByPhase = {};
+  (logs || []).forEach((l) => {
+    logByPhase[Number(l.week_number)] = l;
+  });
+  const tickedCount = PHASES.filter((p) => Boolean(logByPhase[p.number])).length;
+  const verifiedCount = PHASES.filter(
+    (p) => (logByPhase[p.number]?.faculty_status || '').toLowerCase() === 'verified'
+  ).length;
+  const pendingVerifyCount = PHASES.filter((p) => {
+    const st = (logByPhase[p.number]?.faculty_status || '').toLowerCase();
+    return Boolean(logByPhase[p.number]) && st !== 'verified' && !st.includes('revision');
+  }).length;
+  const revisionCount = PHASES.filter((p) =>
+    (logByPhase[p.number]?.faculty_status || '').toLowerCase().includes('revision')
+  ).length;
 
   const copyInviteCode = async () => {
     if (!project.invite_code) return;
@@ -227,7 +235,9 @@ export default function StudentOverviewPage({
             <TrendingUp className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="text-2xl font-extrabold text-slate-900 tabular-nums">{pct}%</div>
-          <div className="text-xs text-emerald-600 font-semibold mt-0.5">{logs.length} audit(s) logged</div>
+          <div className="text-xs text-emerald-600 font-semibold mt-0.5">
+            {verifiedCount}/8 verified • {tickedCount}/8 ticked
+          </div>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
@@ -275,7 +285,7 @@ export default function StudentOverviewPage({
           onSubmit={handleSaveFaculty}
           className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shadow-xs"
         >
-          <div className="text-xs font-bold text-slate-700 shrink-0">Assign Faculty Advisor:</div>
+          <div className="text-xs font-bold text-slate-700 shrink-0">Assign Project Mentor:</div>
           <select
             value={selectedFacultyId}
             onChange={(e) => setSelectedFacultyId(e.target.value)}
@@ -292,37 +302,37 @@ export default function StudentOverviewPage({
             disabled={savingFaculty || !selectedFacultyId}
             className="rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 cursor-pointer disabled:opacity-60"
           >
-            {savingFaculty ? 'Updating...' : 'Update Advisor'}
+            {savingFaculty ? 'Updating...' : 'Update Mentor'}
           </button>
         </form>
       )}
 
-      {/* Faculty Guidance & Official Score */}
+      {/* Mentor Verification & Directives */}
       <div className="grid lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3.5">
           <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-            Faculty Evaluation &amp; Directives
+            Mentor Verification &amp; Directives
           </h2>
 
           {project.sign_off_date ? (
             <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs sm:text-sm text-emerald-900 font-medium">
               Official Viva Voce Clearance granted on <strong>{project.sign_off_date}</strong> by{' '}
-              {project.faculty_name || 'Faculty Advisor'}.
+              {project.faculty_name || 'Project Mentor'}.
             </div>
           ) : project.status === 'Needs Revision' ? (
             <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-900 font-medium">
-              Revision requested by your advisor. Please resolve the action items listed below before your next review.
+              Revision requested by your mentor. Please resolve the action items listed below before your next review.
             </div>
           ) : (
             <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-xs sm:text-sm text-slate-700">
-              Assigned Advisor: <strong className="text-slate-900">{project.faculty_name || 'Pending assignment'}</strong>
+              Assigned Mentor: <strong className="text-slate-900">{project.faculty_name || 'Pending assignment'}</strong>
               {project.faculty_dept ? ` • ${project.faculty_dept}` : ''}
             </div>
           )}
 
           {project.faculty_feedback && (
             <div className="border-l-4 border-blue-600 bg-slate-50 rounded-r-xl p-3.5 text-sm text-slate-700">
-              <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">Advisor Remarks</div>
+              <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">Mentor Remarks</div>
               {project.faculty_feedback}
             </div>
           )}
@@ -339,48 +349,41 @@ export default function StudentOverviewPage({
 
         <div
           className={`rounded-2xl p-5 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.03)] border ${
-            project.faculty_score ? 'bg-emerald-50/60 border-emerald-200' : 'bg-white border-slate-200'
+            project.sign_off_date || verifiedCount === 8
+              ? 'bg-emerald-50/60 border-emerald-200'
+              : 'bg-white border-slate-200'
           }`}
         >
           <div className="text-center">
-            <Award className={`w-7 h-7 mx-auto mb-1.5 ${project.faculty_score ? 'text-emerald-600' : 'text-slate-400'}`} />
+            <ShieldCheck
+              className={`w-7 h-7 mx-auto mb-1.5 ${
+                project.sign_off_date || verifiedCount > 0 ? 'text-emerald-600' : 'text-slate-400'
+              }`}
+            />
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Official Internal Score
+              Mentor Verification
             </div>
-            {project.faculty_score ? (
-              <div className="text-3xl font-extrabold text-emerald-700 tabular-nums mt-1">
-                {project.faculty_score} <span className="text-base font-semibold text-emerald-600">/ 100</span>
-              </div>
-            ) : (
-              <div className="text-sm font-semibold text-slate-500 mt-2">Pending Faculty Grading</div>
-            )}
+            <div className="text-3xl font-extrabold text-slate-900 tabular-nums mt-1">
+              {verifiedCount} <span className="text-base font-semibold text-slate-500">/ 8 Verified</span>
+            </div>
           </div>
 
-          {project.faculty_score && Object.keys(rubric).length > 0 && (
-            <div className="space-y-2 mt-4 pt-3 border-t border-emerald-200/70 text-[11px]">
-              {[
-                { label: 'Implementation', val: rubric.implementation, max: 35 },
-                { label: 'SRS & Architecture', val: rubric.srs, max: 25 },
-                { label: 'Testing', val: rubric.testing, max: 20 },
-                { label: 'Viva & Docs', val: rubric.viva, max: 20 },
-              ].map((item) => (
-                <div key={item.label}>
-                  <div className="flex justify-between font-semibold text-slate-700 mb-0.5">
-                    <span>{item.label}</span>
-                    <span className="tabular-nums">
-                      {item.val ?? 0}/{item.max}
-                    </span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-emerald-100 overflow-hidden">
-                    <div
-                      className="h-full bg-emerald-600 rounded-full"
-                      style={{ width: `${Math.min(100, ((item.val ?? 0) / item.max) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
+          <div className="space-y-2 mt-4 pt-3 border-t border-slate-200/80 text-xs">
+            <div className="flex justify-between font-semibold text-slate-700">
+              <span>Ticked by Student</span>
+              <span className="tabular-nums">{tickedCount} / 8</span>
             </div>
-          )}
+            <div className="flex justify-between font-semibold text-amber-700">
+              <span>Pending Verification</span>
+              <span className="tabular-nums">{pendingVerifyCount}</span>
+            </div>
+            {revisionCount > 0 && (
+              <div className="flex justify-between font-semibold text-red-700">
+                <span>Needs Revision</span>
+                <span className="tabular-nums">{revisionCount}</span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -427,55 +430,58 @@ export default function StudentOverviewPage({
         )}
       </div>
 
-      {/* Velocity Chart */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-        <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">
-          Milestone Performance Velocity
-        </h2>
-        <VelocityChart logs={logs} currentPhase={project.current_phase} />
-      </div>
-
       {/* 8-Phase Roadmap */}
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">
-          8-Phase Academic Execution Roadmap
+          8-Phase Execution &amp; Verification Status
         </h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {PHASES.map(({ number, name }) => {
             const cleanName = name.split(': ').slice(1).join(': ');
-            const isDone = number < project.current_phase;
-            const isActive = number === project.current_phase;
+            const log = logByPhase[number];
+            const st = (log?.faculty_status || '').toLowerCase();
+            const isVerified = Boolean(log) && st === 'verified';
+            const isRevision = Boolean(log) && st.includes('revision');
+            const isPending = Boolean(log) && !isVerified && !isRevision;
 
             return (
               <div
                 key={number}
                 className={`rounded-xl p-3.5 border transition ${
-                  isDone
+                  isVerified
                     ? 'bg-emerald-50/60 border-emerald-200'
-                    : isActive
-                    ? 'bg-blue-50/70 border-blue-500 ring-2 ring-blue-500/10'
-                    : 'bg-slate-50 border-slate-200 opacity-80'
+                    : isRevision
+                    ? 'bg-red-50/60 border-red-200'
+                    : isPending
+                    ? 'bg-amber-50/60 border-amber-200'
+                    : 'bg-slate-50 border-slate-200 opacity-85'
                 }`}
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <span
                     className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
-                      isDone
+                      isVerified
                         ? 'bg-emerald-100 text-emerald-800'
-                        : isActive
-                        ? 'bg-blue-100 text-blue-800'
+                        : isRevision
+                        ? 'bg-red-100 text-red-800'
+                        : isPending
+                        ? 'bg-amber-100 text-amber-800'
                         : 'bg-slate-200 text-slate-600'
                     }`}
                   >
                     PHASE {number}
                   </span>
-                  {isDone ? (
+                  {isVerified ? (
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
                       <CheckCircle2 className="w-3.5 h-3.5" /> Verified
                     </span>
-                  ) : isActive ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700">
-                      <Clock className="w-3.5 h-3.5" /> Active
+                  ) : isRevision ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700">
+                      <AlertCircle className="w-3.5 h-3.5" /> Revision
+                    </span>
+                  ) : isPending ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800">
+                      <Clock className="w-3.5 h-3.5" /> Pending
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">

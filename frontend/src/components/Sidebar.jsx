@@ -1,7 +1,7 @@
 import {
   LayoutDashboard,
   FileText,
-  Code2,
+  CheckSquare,
   MessageSquare,
   PlusCircle,
   Users,
@@ -13,7 +13,7 @@ import {
 export const STUDENT_NAV = [
   { id: 'overview', label: 'Project Overview', icon: LayoutDashboard },
   { id: 'blueprint', label: 'Blueprint & Specs', icon: FileText },
-  { id: 'audit', label: 'Code & Technical Audit', icon: Code2 },
+  { id: 'audit', label: 'Progress Checklist', icon: CheckSquare },
   { id: 'chat', label: 'AI Mentor & Viva', icon: MessageSquare },
   { id: 'new', label: 'New Proposal', icon: PlusCircle },
 ];

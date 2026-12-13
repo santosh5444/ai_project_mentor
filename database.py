@@ -606,7 +606,7 @@ def save_project(user_id: int, title: str, project_idea: str, faculty_id: Option
     cursor.execute(
         """
         INSERT INTO projects (user_id, faculty_id, title, project_idea, blueprint_json, current_phase, progress_percent, status, team_members, invite_code)
-        VALUES (?, ?, ?, ?, ?, 1, 10.0, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, 1, 0.0, ?, ?, ?)
         """,
         (user_id, faculty_id, title, project_idea, json.dumps(blueprint), initial_status, team_members.strip() if team_members.strip() else "Student Team", invite_code)
     )
@@ -919,6 +919,113 @@ def update_progress_log_faculty_review(log_id: int, faculty_status: str, faculty
     """, (faculty_status, faculty_comment, log_id))
     conn.commit()
     conn.close()
+
+def toggle_milestone_phase(
+    project_id: int,
+    phase_number: int,
+    phase_name: str,
+    completed: bool,
+    note: str = "",
+    github_link: str = "",
+) -> Dict[str, Any]:
+    """Toggles a student's milestone checklist item (1..8) and updates project completion %."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    clean_note = note.strip() or f"Completed {phase_name}"
+    clean_link = github_link.strip()
+
+    if completed:
+        cursor.execute(
+            "SELECT id, faculty_status FROM progress_logs WHERE project_id = ? AND week_number = ?",
+            (project_id, phase_number),
+        )
+        existing = cursor.fetchone()
+        if existing:
+            cur_status = existing["faculty_status"] or "Pending Verification"
+            next_status = "Pending Verification" if "revision" in cur_status.lower() or "pending" in cur_status.lower() else cur_status
+            cursor.execute(
+                """
+                UPDATE progress_logs
+                SET phase_name = ?, tasks_completed = ?, github_link = ?, faculty_status = ?
+                WHERE project_id = ? AND week_number = ?
+                """,
+                (phase_name, clean_note, clean_link, next_status, project_id, phase_number),
+            )
+        else:
+            cursor.execute(
+                """
+                INSERT INTO progress_logs (
+                    project_id, week_number, phase_name, tasks_completed,
+                    submitted_code, code_language, blockers, github_link,
+                    ai_feedback, code_audit, ai_score, faculty_status
+                )
+                VALUES (?, ?, ?, ?, '', 'checklist', '', ?, '', '', 100, 'Pending Verification')
+                """,
+                (project_id, phase_number, phase_name, clean_note, clean_link),
+            )
+    else:
+        cursor.execute(
+            "DELETE FROM progress_logs WHERE project_id = ? AND week_number = ?",
+            (project_id, phase_number),
+        )
+
+    cursor.execute(
+        "SELECT DISTINCT week_number FROM progress_logs WHERE project_id = ? AND week_number BETWEEN 1 AND 8",
+        (project_id,),
+    )
+    done_nums = {int(r["week_number"]) for r in cursor.fetchall()}
+    progress_percent = round((len(done_nums) / 8.0) * 100.0, 1)
+    current_phase = next((n for n in range(1, 9) if n not in done_nums), 8)
+
+    cursor.execute(
+        """
+        UPDATE projects
+        SET progress_percent = ?, current_phase = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+        """,
+        (progress_percent, current_phase, project_id),
+    )
+    conn.commit()
+    conn.close()
+
+    return {
+        "current_phase": current_phase,
+        "progress_percent": progress_percent,
+        "logs": get_progress_logs(project_id),
+    }
+
+def verify_milestone_log(
+    project_id: int,
+    phase_number: int,
+    faculty_status: str,
+    faculty_comment: str = "",
+) -> bool:
+    """Allows the assigned mentor to verify or flag revision on a student-ticked milestone."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT id FROM progress_logs WHERE project_id = ? AND week_number = ?",
+        (project_id, phase_number),
+    )
+    if not cursor.fetchone():
+        conn.close()
+        return False
+
+    cursor.execute(
+        """
+        UPDATE progress_logs
+        SET faculty_status = ?, faculty_comment = ?
+        WHERE project_id = ? AND week_number = ?
+        """,
+        (faculty_status, faculty_comment.strip(), project_id, phase_number),
+    )
+    cursor.execute(
+        "UPDATE projects SET updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        (project_id,),
+    )
+    conn.commit()
+    conn.close()
+    return True
 
 def get_progress_logs(project_id: int) -> List[Dict[str, Any]]:
     conn = get_connection()
