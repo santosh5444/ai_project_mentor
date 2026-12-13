@@ -74,7 +74,7 @@ def create_access_token(user: Dict[str, Any]) -> str:
     payload = {
         "id": user["id"],
         "username": user["username"],
-        "role": user["role"],
+        "role": database.normalize_role(user.get("role")),
         "full_name": user["full_name"],
         "email": user.get("email", ""),
         "department": user.get("department", ""),
@@ -95,6 +95,7 @@ def verify_access_token(token: str) -> Dict[str, Any]:
         payload = json.loads(base64.urlsafe_b64decode(raw.encode("ascii")).decode("utf-8"))
         if payload.get("exp", 0) < int(time.time()):
             raise ValueError("Token expired")
+        payload["role"] = database.normalize_role(payload.get("role"))
         return payload
     except Exception as exc:
         raise HTTPException(status_code=401, detail="Invalid or expired session token") from exc
@@ -119,13 +120,19 @@ def serialize_dates(record: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+def require_mentor(user: Dict[str, Any]) -> None:
+    if database.normalize_role(user.get("role")) != "faculty":
+        raise HTTPException(status_code=403, detail="Mentor access only")
+
+
 def authorize_project_access(project_id: int, user: Dict[str, Any], require_owner: bool = False) -> Dict[str, Any]:
     proj = database.get_project_by_id(project_id)
     if not proj:
         raise HTTPException(status_code=404, detail="Project not found")
-    if user["role"] == "student" and proj["user_id"] != user["id"]:
+    role = database.normalize_role(user.get("role"))
+    if role == "student" and proj["user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Access denied")
-    if user["role"] == "faculty" and proj.get("faculty_id") != user["id"]:
+    if role == "faculty" and proj.get("faculty_id") != user["id"]:
         raise HTTPException(status_code=403, detail="Only the assigned mentor can access this project")
     if require_owner and proj["user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Only the project owner can perform this action")
@@ -143,7 +150,7 @@ class LoginRequest(BaseModel):
 class RegisterRequest(BaseModel):
     username: str = Field(..., min_length=2)
     password: str = Field(..., min_length=4)
-    role: str = Field(..., pattern="^(student|faculty)$")
+    role: str = Field(..., pattern="^(?i)(student|faculty|mentor|advisor)$")
     full_name: str = Field(..., min_length=2)
     email: str = ""
     department: str = "Computer Science & Engineering"
@@ -258,7 +265,7 @@ def list_projects(
     scope: str = Query(default="mine", pattern="^(mine|all)$"),
     user: Dict[str, Any] = Depends(get_current_user),
 ):
-    if user["role"] == "student":
+    if database.normalize_role(user.get("role")) == "student":
         projects = database.get_student_project_list(user["id"])
         return {"projects": projects}
     # Mentors can only view projects specifically allotted to them
@@ -275,7 +282,7 @@ def get_project(project_id: int, user: Dict[str, Any] = Depends(get_current_user
 
 @app.post("/api/projects")
 async def create_project(req: CreateProjectRequest, user: Dict[str, Any] = Depends(get_current_user)):
-    if user["role"] != "student":
+    if database.normalize_role(user.get("role")) != "student":
         raise HTTPException(status_code=403, detail="Only students can propose new projects")
     if req.faculty_id is not None:
         valid_fac_ids = {f["id"] for f in database.get_faculty_users()}
@@ -548,8 +555,7 @@ def faculty_logs_batch(
     project_ids: str = Query(default=""),
     user: Dict[str, Any] = Depends(get_current_user),
 ):
-    if user["role"] != "faculty":
-        raise HTTPException(status_code=403, detail="Faculty access only")
+    require_mentor(user)
     allowed_ids = {p["id"] for p in database.get_faculty_project_summaries(user["id"])}
     ids = [int(x) for x in project_ids.split(",") if x.strip().isdigit() and int(x) in allowed_ids]
     grouped = database.get_progress_logs_batch(ids)
@@ -566,11 +572,10 @@ def faculty_evaluate(
     req: FacultyEvaluateRequest,
     user: Dict[str, Any] = Depends(get_current_user),
 ):
-    if user["role"] != "faculty":
-        raise HTTPException(status_code=403, detail="Faculty access only")
+    require_mentor(user)
     proj = authorize_project_access(project_id, user)
     if proj.get("faculty_id") != user["id"]:
-        raise HTTPException(status_code=403, detail="Only the assigned faculty advisor can evaluate this project")
+        raise HTTPException(status_code=403, detail="Only the assigned mentor can evaluate this project")
     database.update_faculty_evaluation(
         project_id=project_id,
         feedback=req.feedback,
@@ -585,8 +590,7 @@ def faculty_evaluate(
 
 @app.post("/api/faculty/join-code")
 def faculty_join_code(req: JoinCodeRequest, user: Dict[str, Any] = Depends(get_current_user)):
-    if user["role"] != "faculty":
-        raise HTTPException(status_code=403, detail="Faculty access only")
+    require_mentor(user)
     ok, msg = database.link_faculty_to_project_by_code(user["id"], req.invite_code)
     if not ok:
         raise HTTPException(status_code=400, detail=msg)

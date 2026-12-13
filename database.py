@@ -23,6 +23,19 @@ except ImportError:
 DB_PATH = os.path.join(os.path.dirname(__file__), "mentor.db")
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 
+MENTOR_ROLE_ALIASES = frozenset(
+    {"faculty", "mentor", "faculty advisor", "faculty_advisor", "industry mentor", "industry_mentor", "advisor", "guide", "instructor"}
+)
+
+def normalize_role(role: Optional[str]) -> str:
+    """Canonicalizes role strings so all mentor variants map cleanly to 'faculty'."""
+    r = (role or "").strip().lower()
+    if r in MENTOR_ROLE_ALIASES:
+        return "faculty"
+    if r == "student":
+        return "student"
+    return r
+
 def is_postgres() -> bool:
     return bool(DATABASE_URL and (DATABASE_URL.startswith("postgresql://") or DATABASE_URL.startswith("postgres://")))
 
@@ -476,6 +489,9 @@ def register_user(username: str, password: str, role: str, full_name: str, email
     try:
         clean_uname = username.strip().lower()
         clean_email = email.strip().lower()
+        clean_role = normalize_role(role)
+        if clean_role not in ("student", "faculty"):
+            return False, "Please select a valid account role (Student or Mentor)."
 
         cursor.execute("SELECT id FROM users WHERE LOWER(username) = ?", (clean_uname,))
         if cursor.fetchone():
@@ -488,7 +504,7 @@ def register_user(username: str, password: str, role: str, full_name: str, email
 
         cursor.execute(
             "INSERT INTO users (username, password_hash, role, full_name, email, department, college) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (clean_uname, hash_password(password.strip()), role, full_name.strip(), clean_email, department.strip(), college.strip())
+            (clean_uname, hash_password(password.strip()), clean_role, full_name.strip(), clean_email, department.strip(), college.strip())
         )
         conn.commit()
         return True, "Account created successfully! Switch to the 'Sign In' tab to log in."
@@ -522,6 +538,7 @@ def authenticate_user(identifier: str, password: str) -> Optional[Dict[str, Any]
                 return None
 
             user_dict = dict(row)
+            user_dict["role"] = normalize_role(user_dict.get("role"))
             stored_hash = user_dict.pop("password_hash", "")
             if not verify_password(raw_pwd, stored_hash):
                 conn.close()
@@ -559,6 +576,7 @@ def authenticate_user(identifier: str, password: str) -> Optional[Dict[str, Any]
                 fb_conn.close()
                 if fb_row:
                     fb_dict = dict(fb_row)
+                    fb_dict["role"] = normalize_role(fb_dict.get("role"))
                     stored_hash = fb_dict.pop("password_hash", "")
                     if verify_password(raw_pwd, stored_hash):
                         return fb_dict
@@ -568,10 +586,14 @@ def authenticate_user(identifier: str, password: str) -> Optional[Dict[str, Any]
     return None
 
 def get_faculty_users() -> List[Dict[str, Any]]:
-    """Returns list of all registered faculty mentors without exposing email addresses."""
+    """Returns list of all registered faculty/industry mentors without exposing email addresses."""
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT id, full_name, department, college FROM users WHERE role = 'faculty' ORDER BY full_name ASC")
+    placeholders = ", ".join(["?"] * len(MENTOR_ROLE_ALIASES))
+    cursor.execute(
+        f"SELECT id, full_name, department, college FROM users WHERE LOWER(TRIM(role)) IN ({placeholders}) ORDER BY full_name ASC",
+        tuple(sorted(MENTOR_ROLE_ALIASES)),
+    )
     rows = cursor.fetchall()
     conn.close()
     return [dict(r) for r in rows]
@@ -629,7 +651,7 @@ def link_faculty_to_project_by_code(faculty_id: int, invite_code: str) -> tuple:
     pid, title, current_fac = row["id"], row["title"], row["faculty_id"]
     if current_fac == faculty_id:
         conn.close()
-        return False, f"You are already connected as the supervisor for '{title}'."
+        return False, f"You are already connected as the mentor for '{title}'."
 
     cursor.execute("""
         UPDATE projects 
@@ -638,7 +660,7 @@ def link_faculty_to_project_by_code(faculty_id: int, invite_code: str) -> tuple:
     """, (faculty_id, pid))
     conn.commit()
     conn.close()
-    return True, f"Successfully linked as supervisor for '{title}'!"
+    return True, f"Successfully linked as mentor for '{title}'!"
 
 def delete_project(project_id: int, user_id: int) -> bool:
     conn = get_connection()
