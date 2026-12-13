@@ -127,7 +127,7 @@ export default function StudentNewProjectPage({ user, onProjectCreated }) {
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Assign Faculty Advisor <span className="text-slate-400 font-normal">(Same or Cross-College)</span>
+              Assign Project Mentor <span className="text-slate-400 font-normal">(Faculty or Company Mentor)</span>
             </label>
             <select
               value={facultyId}
@@ -142,7 +142,7 @@ export default function StudentNewProjectPage({ user, onProjectCreated }) {
               ))}
             </select>
             <p className="text-[11px] text-slate-500 mt-1">
-              Same-college advisors appear first. If your advisor is from another college or hasn&apos;t registered yet, select an external advisor or leave unassigned and share your project invite code.
+              Same-institution mentors appear first. You can also choose an external college or company mentor, or leave unassigned and share your project invite code.
             </p>
           </div>
         </div>

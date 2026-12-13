@@ -108,7 +108,7 @@ export default function Sidebar({
                 </select>
                 {activeProject?.faculty_name && (
                   <div className="px-1 text-[11px] text-slate-500 truncate">
-                    Advisor: <span className="font-semibold text-slate-700">{activeProject.faculty_name}</span>
+                    Mentor: <span className="font-semibold text-slate-700">{activeProject.faculty_name}</span>
                   </div>
                 )}
               </div>
@@ -123,7 +123,7 @@ export default function Sidebar({
         {/* Navigation Links */}
         <nav className="space-y-1">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1 mb-1.5">
-            {isStudent ? 'Workspace' : 'Faculty Portal'}
+            {isStudent ? 'Workspace' : 'Mentor Portal'}
           </div>
           {navItems.map(({ id, label, icon: Icon }) => {
             const active = nav === id;
@@ -158,7 +158,7 @@ export default function Sidebar({
           <div className="min-w-0 flex-1">
             <div className="text-xs font-bold text-slate-900 truncate">{user.full_name}</div>
             <div className="text-[11px] text-slate-500 truncate">
-              {isStudent ? 'Student' : 'Faculty'} • {user.department || 'Engineering'}
+              {isStudent ? 'Student' : 'Mentor'} • {user.department || 'Engineering'}
             </div>
           </div>
         </div>

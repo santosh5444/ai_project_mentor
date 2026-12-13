@@ -67,14 +67,14 @@ def generate_docx_report(
     meta_data = [
         ("Student / Team Members:", team_members if team_members else student_name),
         ("Student Institution:", student_college if student_college else "Engineering College"),
-        ("Faculty Project Guide:", faculty_name if faculty_name else "Department Project Supervisor"),
-        ("Guide Institution:", faculty_college if faculty_college else "Mentoring Institution"),
+        ("Project Guide / Mentor:", faculty_name if faculty_name else "Project Mentor"),
+        ("Mentor Organization / College:", faculty_college if faculty_college else "Mentoring Organization"),
         ("Academic Year:", datetime.now().strftime("%Y")),
         ("Generated Date:", datetime.now().strftime("%B %d, %Y")),
-        ("Approval Status:", f"APPROVED & SIGNED OFF ({sign_off_date})" if sign_off_date else "Under Academic Supervision")
+        ("Approval Status:", f"APPROVED & SIGNED OFF ({sign_off_date})" if sign_off_date else "Under Supervision")
     ]
-    if student_college and faculty_college and student_college != faculty_college:
-        meta_data.append(("Collaboration Type:", "Inter-Institutional Academic Mentorship (Cross-College)"))
+    if student_college and faculty_college and student_college.lower() != faculty_college.lower():
+        meta_data.append(("Mentorship Type:", "External / Cross-Organization Mentorship"))
 
     meta_table = doc.add_table(rows=len(meta_data), cols=2)
     meta_table.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -85,14 +85,14 @@ def generate_docx_report(
         cell_val = meta_table.cell(i, 1)
         cell_val.text = str(val)
 
-    # Official Supervisor Endorsement Certificate if signed off or graded
+    # Official Mentor Endorsement Certificate if signed off or graded
     if sign_off_date or faculty_score or faculty_feedback:
         doc.add_paragraph()
-        cert_h = doc.add_heading("CERTIFICATE OF FACULTY SUPERVISION", level=2)
+        cert_h = doc.add_heading("CERTIFICATE OF PROJECT MENTORSHIP", level=2)
         cert_h.runs[0].font.color.rgb = RGBColor(30, 58, 138)
         
         cert_p = doc.add_paragraph()
-        cert_p.add_run("This is to certify that the capstone project titled ")
+        cert_p.add_run("This is to certify that the academic project titled ")
         cert_p.add_run(f'"{project_title}"').bold = True
         cert_p.add_run(f" submitted by ")
         cert_p.add_run(f"{team_members if team_members else student_name}").bold = True
@@ -103,25 +103,25 @@ def generate_docx_report(
             cert_p.add_run(f" at {faculty_college}")
         cert_p.add_run(".")
 
-        if student_college and faculty_college and student_college != faculty_college:
+        if student_college and faculty_college and student_college.strip().lower() != faculty_college.strip().lower():
             collab_p = doc.add_paragraph()
-            collab_run = collab_p.add_run("ℹ️ Formal recognition of cross-institutional mentorship collaboration.")
+            collab_run = collab_p.add_run("ℹ️ Formal recognition of external / cross-organization mentorship collaboration.")
             collab_run.font.italic = True
             collab_run.font.size = Pt(9.5)
             collab_run.font.color.rgb = RGBColor(100, 116, 139)
 
         if faculty_score:
             score_p = doc.add_paragraph()
-            score_p.add_run(f"Official University Internal Score: {faculty_score} / 100").bold = True
+            score_p.add_run(f"Official Mentor Evaluation Score: {faculty_score} / 100").bold = True
 
         if faculty_feedback:
             feed_p = doc.add_paragraph()
-            feed_p.add_run("Supervisor Assessment Remarks: ").bold = True
+            feed_p.add_run("Mentor Assessment Remarks: ").bold = True
             feed_p.add_run(faculty_feedback)
 
         if sign_off_date:
             sign_p = doc.add_paragraph()
-            sign_p.add_run(f"Official Viva Voce Clearance Granted on {sign_off_date} by {faculty_name} ({faculty_college or 'Faculty Supervisor'}).").bold = True
+            sign_p.add_run(f"Official Viva Voce Clearance Granted on {sign_off_date} by {faculty_name} ({faculty_college or 'Project Mentor'}).").bold = True
 
     doc.add_page_break()
 
@@ -185,12 +185,16 @@ def generate_markdown_report(
     student_college: str = "",
     faculty_college: str = ""
 ) -> str:
-    """Generates pure markdown report string with institution attribution."""
-    collab_str = f"**Collaboration:** Inter-Institutional Academic Mentorship ({student_college} ↔ {faculty_college})\n" if (student_college and faculty_college and student_college != faculty_college) else ""
+    """Generates pure markdown report string with institution or organization attribution."""
+    collab_str = (
+        f"**Collaboration:** External / Cross-Organization Mentorship ({student_college} ↔ {faculty_college})\n"
+        if (student_college and faculty_college and student_college.strip().lower() != faculty_college.strip().lower())
+        else ""
+    )
     return f"""# ACADEMIC PROJECT BLUEPRINT & SPECIFICATION
 **Project Title:** {project_title}  
-**Student / Team:** {team_members if team_members else student_name} ({student_college if student_college else 'Engineering College'})  
-**Project Guide:** {faculty_name if faculty_name else 'Department Supervisor'} ({faculty_college if faculty_college else 'Mentoring Institution'})  
+**Student / Team:** {team_members if team_members else student_name} ({student_college if student_college else 'Academic Institution'})  
+**Project Guide / Mentor:** {faculty_name if faculty_name else 'Assigned Mentor'} ({faculty_college if faculty_college else 'Mentoring Organization / Institution'})  
 {collab_str}**Generated On:** {datetime.now().strftime('%Y-%m-%d %H:%M')}  
 **Standard:** Academic Capstone Specification  
 

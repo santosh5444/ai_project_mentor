@@ -16,6 +16,10 @@ const DEPARTMENTS = [
   'Information Technology',
   'Electronics & Communication Engineering',
   'Software Systems',
+  'Software Engineering (Industry)',
+  'AI & ML Research / R&D',
+  'Cloud, DevOps & Security',
+  'Product & Full-Stack Engineering',
 ];
 
 export default function AuthPage({ onAuthSuccess }) {
@@ -171,7 +175,7 @@ export default function AuthPage({ onAuthSuccess }) {
                 <p className="text-xs text-slate-500 mt-1">
                   {tab === 'signin'
                     ? 'Access your capstone projects, reviews, and mentor tools.'
-                    : 'Register as a Student Lead or Faculty Advisor.'}
+                    : 'Register as a Student or Mentor (Faculty / Industry).'}
                 </p>
               </div>
 
@@ -282,29 +286,29 @@ export default function AuthPage({ onAuthSuccess }) {
                   </div>
                   <div className="grid sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">College Email</label>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
                       <input
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="priya@college.edu"
+                        placeholder="name@college.edu or @company.com"
                         className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Institution</label>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">College / Company</label>
                       <input
                         type="text"
                         value={college}
                         onChange={(e) => setCollege(e.target.value)}
-                        placeholder="Engineering College"
+                        placeholder="e.g. NIT Warangal or Acme Tech"
                         className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
                       />
                     </div>
                   </div>
                   <div className="grid sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Department</label>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Department / Team</label>
                       <select
                         value={department}
                         onChange={(e) => setDepartment(e.target.value)}
@@ -325,7 +329,7 @@ export default function AuthPage({ onAuthSuccess }) {
                         className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:border-blue-600"
                       >
                         <option value="student">Student</option>
-                        <option value="faculty">Faculty Advisor</option>
+                        <option value="faculty">Faculty / Industry Mentor</option>
                       </select>
                     </div>
                   </div>

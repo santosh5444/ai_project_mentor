@@ -84,9 +84,9 @@ export function formatFacultyOption(f, studentCollege = '') {
   const col = (f.college || '').trim();
   const tag = col
     ? isSameCollege(col, studentCollege)
-      ? `${col} • Same College`
-      : `${col} • External`
-    : 'External';
+      ? `${col} • Same Institution`
+      : `${col} • External / Industry`
+    : 'External / Industry';
   return `${f.full_name} — ${f.department || 'Engineering'} (${tag})`;
 }
 

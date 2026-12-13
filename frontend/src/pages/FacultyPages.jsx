@@ -269,7 +269,8 @@ export function FacultyTeamsPage({ user }) {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">Assigned Student Teams</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Advisor: <strong>{user.full_name}</strong> ({user.department || 'Engineering'})
+            Mentor: <strong>{user.full_name}</strong> ({user.department || 'Engineering'}
+            {user.college ? ` • ${user.college}` : ''})
           </p>
         </div>
 
@@ -383,7 +384,7 @@ export function FacultyTeamsPage({ user }) {
                       <span>#{p.id} — {p.title}</span>
                       {p.student_college && user.college && !isSameCollege(p.student_college, user.college) && (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                          Cross-College ({p.student_college})
+                          External ({p.student_college})
                         </span>
                       )}
                     </h3>
@@ -482,8 +483,8 @@ export function FacultyRegistryPage({ user }) {
       <div className="flex flex-wrap gap-2">
         {[
           { id: 'all', label: 'All Projects' },
-          ...(user?.college ? [{ id: 'mine', label: `My College (${user.college})` }] : []),
-          { id: 'cross', label: 'Cross-College Mentorships' },
+          ...(user?.college ? [{ id: 'mine', label: `My Organization (${user.college})` }] : []),
+          { id: 'cross', label: 'External / Cross-Org Mentorships' },
         ].map((f) => (
           <button
             key={f.id}

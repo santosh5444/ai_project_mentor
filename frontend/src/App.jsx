@@ -186,7 +186,7 @@ export default function App() {
           <div className="flex items-center gap-3 shrink-0">
             <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              {user.role === 'student' ? 'Student Workspace' : 'Faculty Portal'}
+              {user.role === 'student' ? 'Student Workspace' : 'Mentor Portal'}
             </span>
           </div>
         </header>
@@ -264,7 +264,7 @@ export default function App() {
               <span className="text-slate-300">•</span>
               <span>
                 {user.role === 'faculty'
-                  ? 'Faculty Administration & Evaluation Portal'
+                  ? 'Mentor Evaluation & Governance Portal'
                   : 'Student Project Workspace'}
               </span>
               {user.college && (

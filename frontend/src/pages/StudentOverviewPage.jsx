@@ -232,7 +232,7 @@ export default function StudentOverviewPage({
 
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Faculty Advisor</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Project Mentor</span>
             <button
               type="button"
               onClick={openFacultyEditor}
@@ -245,14 +245,14 @@ export default function StudentOverviewPage({
             {project.faculty_name || 'Unassigned'}
           </div>
           <div className="text-xs text-slate-500 mt-0.5 truncate">
-            {project.faculty_dept || 'Assign an advisor'}
+            {project.faculty_dept || 'Assign a mentor'}
             {project.faculty_college ? ` • ${project.faculty_college}` : ''}
           </div>
           {project.faculty_college &&
             project.student_college &&
             !isSameCollege(project.faculty_college, project.student_college) && (
               <span className="inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                Cross-College Advisor
+                External / Industry Mentor
               </span>
             )}
         </div>
