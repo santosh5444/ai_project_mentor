@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Upload, Sparkles, FlaskConical, Download, ChevronDown, ChevronRight, Code2 } from 'lucide-react';
+import { Upload, Sparkles, FlaskConical, Download, ChevronDown, ChevronRight, Code2, Copy, Check } from 'lucide-react';
 import { PHASES, apiRequest } from '../api';
 import MarkdownView from '../components/MarkdownView';
 import StatusBadge from '../components/StatusBadge';
@@ -23,11 +23,12 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
   const [generatingPytest, setGeneratingPytest] = useState(false);
   const [pytestSuite, setPytestSuite] = useState('');
   const [pytestError, setPytestError] = useState('');
+  const [copiedPytest, setCopiedPytest] = useState(false);
   const [openLogId, setOpenLogId] = useState(null);
 
   if (!project) {
     return (
-      <div className="rounded-2xl border border-blue-200 bg-blue-50 p-6 text-sm text-blue-800">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
         Please select or create a project first.
       </div>
     );
@@ -65,7 +66,7 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
       });
       setLatestAudit(data.audit);
       setAuditNotice(
-        `Audit complete! Milestone Score: ${data.audit.score}/100. Progress updated to ${Math.round(data.progress_percent)}%.`
+        `Audit complete — Score: ${data.audit.score}/100. Project completion updated to ${Math.round(data.progress_percent)}%.`
       );
       onAuditSaved(data.logs, data.current_phase, data.progress_percent);
     } catch (err) {
@@ -97,6 +98,17 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
     }
   };
 
+  const copyPytest = async () => {
+    if (!pytestSuite) return;
+    try {
+      await navigator.clipboard.writeText(pytestSuite);
+      setCopiedPytest(true);
+      setTimeout(() => setCopiedPytest(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
   const downloadPytest = () => {
     const blob = new Blob([pytestSuite], { type: 'text/x-python' });
     const url = URL.createObjectURL(blob);
@@ -114,12 +126,10 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold text-slate-900">Code Submission & AI Technical Audit</h1>
+        <h1 className="text-2xl font-extrabold text-slate-900">Code Submission &amp; Technical Audit</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Project: <strong>{project.title}</strong> • Currently on{' '}
-          <strong>
-            Phase {project.current_phase}: {PHASES[Math.min(7, (project.current_phase || 1) - 1)].name}
-          </strong>
+          {project.title} • Phase {project.current_phase}:{' '}
+          {PHASES[Math.min(7, (project.current_phase || 1) - 1)].name.split(': ').slice(1).join(': ')}
         </p>
       </div>
 
@@ -127,9 +137,9 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
         {/* Submission Form */}
         <form
           onSubmit={handleSubmitAudit}
-          className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3.5"
+          className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3.5"
         >
-          <h2 className="text-base font-bold text-slate-900">Submit Code for Current Phase</h2>
+          <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Submit Phase Deliverable</h2>
 
           <div className="grid grid-cols-3 gap-3">
             <div>
@@ -166,7 +176,7 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
               required
               value={tasksCompleted}
               onChange={(e) => setTasksCompleted(e.target.value)}
-              placeholder="e.g. Built FastAPI routes, integrated Groq model, connected database."
+              placeholder="Summarize endpoints, models, UI views, or tests implemented this week."
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
@@ -187,9 +197,9 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
               </select>
             </div>
             <div>
-              <label className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-blue-300 bg-blue-50/70 hover:bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 cursor-pointer">
-                <Upload className="w-3.5 h-3.5" />
-                {loadedFileName ? loadedFileName : 'Upload Code File'}
+              <label className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer truncate">
+                <Upload className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{loadedFileName || 'Upload Code File'}</span>
                 <input type="file" accept=".py,.js,.sql,.html,.txt,.ipynb" onChange={handleFileUpload} className="hidden" />
               </label>
             </div>
@@ -201,7 +211,7 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
               rows={7}
               value={submittedCode}
               onChange={(e) => setSubmittedCode(e.target.value)}
-              placeholder="# Paste your Python / JS / backend code here..."
+              placeholder="# Paste your module or endpoint implementation here..."
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
             />
           </div>
@@ -210,14 +220,14 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
             type="text"
             value={blockers}
             onChange={(e) => setBlockers(e.target.value)}
-            placeholder="Challenges / Blockers Faced (Optional)"
+            placeholder="Challenges / Blockers (Optional)"
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
           />
           <input
             type="url"
             value={githubLink}
             onChange={(e) => setGithubLink(e.target.value)}
-            placeholder="GitHub Repo / Branch URL (Optional)"
+            placeholder="GitHub Repository or PR URL (Optional)"
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
           />
 
@@ -235,16 +245,16 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-800 to-blue-600 text-white font-bold text-sm py-2.5 shadow-md shadow-blue-600/20 transition disabled:opacity-60 cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm py-2.5 shadow-xs transition disabled:opacity-60 cursor-pointer"
           >
             <Sparkles className="w-4 h-4" />
-            {submitting ? 'Auditing on Groq...' : 'Run AI Code Audit & Update Progress'}
+            {submitting ? 'Running Technical Audit...' : 'Run Code Audit & Save Progress'}
           </button>
         </form>
 
         {/* Audit Output */}
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
-          <h2 className="text-base font-bold text-slate-900">AI Technical Audit & Scorecard</h2>
+        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
+          <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Audit Report &amp; Scorecard</h2>
 
           {latestAudit ? (
             <div className="space-y-4">
@@ -257,12 +267,14 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
             </div>
           ) : lastLog ? (
             <div className="space-y-4">
-              <div className="rounded-xl border border-slate-200 border-l-4 border-l-blue-600 bg-slate-50 p-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-xl border border-slate-200 border-l-4 border-l-slate-900 bg-slate-50 p-3.5 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-sm font-bold text-slate-900">
                     Week {lastLog.week_number}: {lastLog.phase_name}
                   </div>
-                  <div className="text-xs text-slate-600 mt-0.5">Score: {lastLog.ai_score}/100</div>
+                  <div className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                    Audit Score: <strong>{lastLog.ai_score}/100</strong>
+                  </div>
                 </div>
                 <StatusBadge status={lastLog.faculty_status || 'Pending'} />
               </div>
@@ -274,44 +286,54 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
               )}
             </div>
           ) : (
-            <div className="rounded-xl bg-blue-50 border border-blue-200 p-4 text-sm text-blue-800">
-              No code submitted yet. Fill in the form on the left to get your first AI Code Audit & Score!
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-600">
+              Submit your weekly tasks and code on the left to generate a technical audit and score.
             </div>
           )}
         </div>
       </div>
 
       {/* Pytest Suite Generator */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
               <FlaskConical className="w-4 h-4 text-blue-700" />
-              Automated Unit Test & Test Case Generator (Pytest)
+              Automated Unit Test Generator (Pytest)
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               {candidateCode
                 ? `Ready to generate test cases for current module (${candidateCode.split('\n').length} lines).`
-                : 'Paste or submit code above to generate automated tests.'}
+                : 'Paste or submit code above to generate automated unit tests.'}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={generatingPytest}
               onClick={handleGeneratePytest}
-              className="rounded-xl border border-slate-300 bg-white hover:bg-blue-50 hover:border-blue-300 px-4 py-2 text-xs font-bold text-slate-800 cursor-pointer disabled:opacity-60"
+              className="rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-bold text-slate-800 cursor-pointer disabled:opacity-60"
             >
-              {generatingPytest ? 'Generating Pytest...' : 'Generate Pytest Suite'}
+              {generatingPytest ? 'Generating Tests...' : 'Generate Pytest Suite'}
             </button>
             {pytestSuite && (
-              <button
-                type="button"
-                onClick={downloadPytest}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white px-3.5 py-2 text-xs font-bold cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" /> Download test_suite.py
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={copyPytest}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 px-3.5 py-2 text-xs font-bold cursor-pointer"
+                >
+                  {copiedPytest ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedPytest ? 'Copied' : 'Copy'}
+                </button>
+                <button
+                  type="button"
+                  onClick={downloadPytest}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 text-xs font-bold cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> Download test_suite.py
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -323,9 +345,9 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
       </div>
 
       {/* Submission History */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
-        <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-          <Code2 className="w-4 h-4 text-slate-600" /> Submission History
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3">
+        <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+          <Code2 className="w-4 h-4 text-slate-500" /> Submission History
         </h2>
         {logs && logs.length > 0 ? (
           <div className="space-y-2.5">
@@ -367,7 +389,7 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
             })}
           </div>
         ) : (
-          <p className="text-xs text-slate-500">No past submissions.</p>
+          <p className="text-xs text-slate-500">No submissions recorded yet.</p>
         )}
       </div>
     </div>

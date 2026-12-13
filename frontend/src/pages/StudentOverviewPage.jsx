@@ -1,25 +1,79 @@
-import { useState } from 'react';
-import { CheckCircle2, Clock, Circle, Pencil, Check, Copy, Award, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  CheckCircle2,
+  Clock,
+  Circle,
+  Pencil,
+  Check,
+  Copy,
+  Award,
+  Users,
+  Trash2,
+  Layers,
+  TrendingUp,
+  UserCheck,
+  PlusCircle,
+} from 'lucide-react';
 import { PHASES, apiRequest } from '../api';
 import StatusBadge from '../components/StatusBadge';
 import VelocityChart from '../components/VelocityChart';
 
-export default function StudentOverviewPage({ project, logs, user, onProjectUpdated }) {
+export default function StudentOverviewPage({
+  project,
+  logs,
+  user,
+  onProjectUpdated,
+  onProjectDeleted,
+  onGoNew,
+}) {
   const [editingTeam, setEditingTeam] = useState(false);
   const [teamDraft, setTeamDraft] = useState(project?.team_members || user.full_name);
   const [savingTeam, setSavingTeam] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
 
+  const [editingFaculty, setEditingFaculty] = useState(false);
+  const [facultyList, setFacultyList] = useState([]);
+  const [selectedFacultyId, setSelectedFacultyId] = useState('');
+  const [savingFaculty, setSavingFaculty] = useState(false);
+
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    setConfirmDelete(false);
+    setEditingTeam(false);
+    setEditingFaculty(false);
+    setTeamDraft(project?.team_members || user.full_name);
+  }, [project?.id, project?.team_members, user.full_name]);
+
   if (!project) {
     return (
-      <div className="rounded-2xl border border-blue-200 bg-blue-50 p-6 text-sm text-blue-800 font-medium">
-        No project active. Click <strong>New Project Proposal</strong> in the sidebar to launch your first capstone!
+      <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-3 shadow-xs">
+        <h2 className="text-lg font-bold text-slate-900">No active capstone project</h2>
+        <p className="text-sm text-slate-500 max-w-md mx-auto">
+          Propose a new capstone project to generate your architectural blueprint, 8-phase roadmap, and mentor workspace.
+        </p>
+        <button
+          type="button"
+          onClick={onGoNew}
+          className="inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 cursor-pointer"
+        >
+          <PlusCircle className="w-4 h-4" /> Create New Proposal
+        </button>
       </div>
     );
   }
 
   const createdDate = project.created_at ? String(project.created_at).slice(0, 10) : '';
   const pct = Math.round(Number(project.progress_percent || 0));
+
+  const rubric = (() => {
+    try {
+      return JSON.parse(project.faculty_score_breakdown || '{}');
+    } catch {
+      return {};
+    }
+  })();
 
   const copyInviteCode = async () => {
     if (!project.invite_code) return;
@@ -42,45 +96,113 @@ export default function StudentOverviewPage({ project, logs, user, onProjectUpda
         body: { team_members: teamDraft.trim() },
       });
       setEditingTeam(false);
-      onProjectUpdated();
+      await onProjectUpdated();
     } finally {
       setSavingTeam(false);
     }
   };
 
+  const openFacultyEditor = async () => {
+    if (!editingFaculty && facultyList.length === 0) {
+      const data = await apiRequest('/api/faculty').catch(() => ({ faculty: [] }));
+      const list = data.faculty || [];
+      setFacultyList(list);
+      setSelectedFacultyId(project.faculty_id ? String(project.faculty_id) : list[0]?.id ? String(list[0].id) : '');
+    } else if (!editingFaculty) {
+      setSelectedFacultyId(project.faculty_id ? String(project.faculty_id) : facultyList[0]?.id ? String(facultyList[0].id) : '');
+    }
+    setEditingFaculty((v) => !v);
+  };
+
+  const handleSaveFaculty = async (e) => {
+    e.preventDefault();
+    if (!selectedFacultyId) return;
+    setSavingFaculty(true);
+    try {
+      await apiRequest(`/api/projects/${project.id}/faculty`, {
+        method: 'PATCH',
+        body: { faculty_id: Number(selectedFacultyId) },
+      });
+      setEditingFaculty(false);
+      await onProjectUpdated();
+    } finally {
+      setSavingFaculty(false);
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    setDeleting(true);
+    try {
+      await apiRequest(`/api/projects/${project.id}`, { method: 'DELETE' });
+      onProjectDeleted(project.id);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
-      <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-blue-900 to-blue-600 text-white p-6 sm:p-7 shadow-lg border border-white/15">
+      {/* Executive Project Header */}
+      <div className="rounded-2xl bg-slate-900 text-white p-6 sm:p-7 shadow-sm border border-slate-800">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-3xl space-y-2">
+          <div className="max-w-3xl space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 bg-white/15 border border-white/25 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider">
-                Capstone Project #{project.id} • Registered {createdDate}
+              <span className="inline-flex items-center gap-1.5 bg-white/10 border border-white/15 px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider text-slate-200">
+                Project #{project.id} • Registered {createdDate}
               </span>
               {project.invite_code && (
                 <button
                   type="button"
                   onClick={copyInviteCode}
-                  className="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-1 rounded-full text-[11px] font-mono font-bold transition cursor-pointer"
-                  title="Copy Faculty Invite Code"
+                  className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-1 rounded-full text-[11px] font-mono font-semibold text-blue-200 transition cursor-pointer"
+                  title="Share invite code with your Faculty Advisor"
                 >
-                  Code: {project.invite_code}
-                  {copiedCode ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  Invite Code: {project.invite_code}
+                  {copiedCode ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                 </button>
               )}
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{project.title}</h1>
-            <p className="text-sm text-blue-100/90 leading-relaxed">{project.project_idea}</p>
+            <p className="text-sm text-slate-300 leading-relaxed">{project.project_idea}</p>
           </div>
 
-          <div className="bg-white/12 border border-white/20 rounded-xl px-5 py-3 text-center shrink-0">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-blue-100">Milestone Progress</div>
-            <div className="text-3xl font-extrabold mt-0.5">{pct}%</div>
+          <div className="flex flex-col items-end gap-3 shrink-0">
+            <div className="bg-white/10 border border-white/15 rounded-xl px-5 py-3 text-center min-w-[130px]">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300">Completion</div>
+              <div className="text-3xl font-extrabold tabular-nums mt-0.5">{pct}%</div>
+            </div>
+
+            {!confirmDelete ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-red-300 transition cursor-pointer"
+              >
+                <Trash2 className="w-3 h-3" /> Delete Project
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={handleDeleteProject}
+                  className="rounded-lg bg-red-600 hover:bg-red-700 px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                >
+                  {deleting ? 'Deleting...' : 'Confirm Delete'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] font-semibold text-slate-200 cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="mt-5 h-2.5 w-full rounded-full bg-white/20 overflow-hidden">
+        <div className="mt-5 h-2 w-full rounded-full bg-white/10 overflow-hidden">
           <div
             className="h-full rounded-full bg-emerald-400 transition-all duration-300"
             style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
@@ -90,100 +212,176 @@ export default function StudentOverviewPage({ project, logs, user, onProjectUpda
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4 text-center shadow-xs">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Current Milestone</div>
-          <div className="text-2xl font-extrabold text-slate-900 mt-1">Phase {project.current_phase}/8</div>
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between text-slate-400 mb-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Current Phase</span>
+            <Layers className="w-4 h-4 text-blue-600" />
+          </div>
+          <div className="text-2xl font-extrabold text-slate-900 tabular-nums">Phase {project.current_phase}/8</div>
           <div className="text-xs text-slate-500 mt-0.5">Academic Roadmap</div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4 text-center shadow-xs">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Completion</div>
-          <div className="text-2xl font-extrabold text-slate-900 mt-1">{pct}%</div>
-          <div className="text-xs text-emerald-600 font-semibold mt-0.5">On Track</div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between text-slate-400 mb-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Milestone Velocity</span>
+            <TrendingUp className="w-4 h-4 text-emerald-600" />
+          </div>
+          <div className="text-2xl font-extrabold text-slate-900 tabular-nums">{pct}%</div>
+          <div className="text-xs text-emerald-600 font-semibold mt-0.5">{logs.length} audit(s) logged</div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4 text-center shadow-xs">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Assigned Faculty</div>
-          <div className="text-base font-bold text-blue-900 mt-2 truncate">
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Faculty Advisor</span>
+            <button
+              type="button"
+              onClick={openFacultyEditor}
+              className="text-[11px] font-semibold text-blue-700 hover:text-blue-900 cursor-pointer"
+            >
+              {editingFaculty ? 'Close' : 'Change'}
+            </button>
+          </div>
+          <div className="text-base font-bold text-slate-900 truncate">
             {project.faculty_name || 'Unassigned'}
           </div>
           <div className="text-xs text-slate-500 mt-0.5 truncate">
-            {project.faculty_dept || 'Department Guide'}
+            {project.faculty_dept || 'Assign an advisor'}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4 text-center shadow-xs flex flex-col items-center justify-center">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Review Status</div>
-          <StatusBadge status={project.status} signOffDate={project.sign_off_date} />
-          <div className="text-xs text-slate-500 mt-1.5">University Standing</div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Review Status</span>
+            <UserCheck className="w-4 h-4 text-slate-400" />
+          </div>
+          <div className="mt-1">
+            <StatusBadge status={project.status} signOffDate={project.sign_off_date} />
+          </div>
+          <div className="text-xs text-slate-500 mt-2">Department Standing</div>
         </div>
       </div>
 
+      {/* Inline Faculty Reassignment Drawer */}
+      {editingFaculty && (
+        <form
+          onSubmit={handleSaveFaculty}
+          className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shadow-xs"
+        >
+          <div className="text-xs font-bold text-slate-700 shrink-0">Assign Faculty Advisor:</div>
+          <select
+            value={selectedFacultyId}
+            onChange={(e) => setSelectedFacultyId(e.target.value)}
+            className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+          >
+            {facultyList.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.full_name} — {f.department || 'Engineering'}
+              </option>
+            ))}
+          </select>
+          <button
+            type="submit"
+            disabled={savingFaculty || !selectedFacultyId}
+            className="rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 cursor-pointer disabled:opacity-60"
+          >
+            {savingFaculty ? 'Updating...' : 'Update Advisor'}
+          </button>
+        </form>
+      )}
+
       {/* Faculty Guidance & Official Score */}
       <div className="grid lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
-          <h2 className="text-base font-bold text-slate-900">Faculty Guide Guidance & Evaluation</h2>
+        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3.5">
+          <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+            Faculty Evaluation &amp; Directives
+          </h2>
 
           {project.sign_off_date ? (
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs sm:text-sm text-emerald-900 font-medium">
               Official Viva Voce Clearance granted on <strong>{project.sign_off_date}</strong> by{' '}
-              {project.faculty_name || 'Faculty Supervisor'}.
+              {project.faculty_name || 'Faculty Advisor'}.
             </div>
           ) : project.status === 'Needs Revision' ? (
-            <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800 font-medium">
-              Code revision requested by supervisor. Please address the required action items below.
+            <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-900 font-medium">
+              Revision requested by your advisor. Please resolve the action items listed below before your next review.
             </div>
           ) : (
-            <div className="rounded-xl bg-blue-50 border border-blue-200 px-4 py-3 text-sm text-blue-900">
-              Project Guide: <strong>{project.faculty_name || 'Awaiting Mentor'}</strong>{' '}
-              {project.faculty_dept ? `(${project.faculty_dept})` : ''}
+            <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-xs sm:text-sm text-slate-700">
+              Assigned Advisor: <strong className="text-slate-900">{project.faculty_name || 'Pending assignment'}</strong>
+              {project.faculty_dept ? ` • ${project.faculty_dept}` : ''}
             </div>
           )}
 
           {project.faculty_feedback && (
-            <div className="border-l-4 border-blue-600 bg-slate-50 rounded-r-xl p-3 text-sm text-slate-700">
-              <div className="text-xs font-bold uppercase text-slate-500 mb-1">Supervisor Remarks</div>
+            <div className="border-l-4 border-blue-600 bg-slate-50 rounded-r-xl p-3.5 text-sm text-slate-700">
+              <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">Advisor Remarks</div>
               {project.faculty_feedback}
             </div>
           )}
 
           <div>
-            <div className="text-xs font-bold uppercase text-slate-500 mb-1">Required Action Items</div>
+            <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">Required Action Items</div>
             {project.supervisor_action_items ? (
               <p className="text-sm text-slate-700 whitespace-pre-line">{project.supervisor_action_items}</p>
             ) : (
-              <p className="text-xs text-slate-500">No specific action items assigned by your guide yet.</p>
+              <p className="text-xs text-slate-500">No action items assigned yet.</p>
             )}
           </div>
         </div>
 
         <div
-          className={`rounded-2xl p-5 flex flex-col items-center justify-center text-center shadow-xs border ${
-            project.faculty_score
-              ? 'bg-emerald-50 border-emerald-300'
-              : 'bg-white border-slate-200'
+          className={`rounded-2xl p-5 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.03)] border ${
+            project.faculty_score ? 'bg-emerald-50/60 border-emerald-200' : 'bg-white border-slate-200'
           }`}
         >
-          <Award className={`w-8 h-8 mb-2 ${project.faculty_score ? 'text-emerald-600' : 'text-slate-400'}`} />
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Official University Internal Score
-          </div>
-          {project.faculty_score ? (
-            <>
-              <div className="text-4xl font-extrabold text-emerald-700 mt-2">{project.faculty_score} / 100</div>
-              <div className="text-xs text-emerald-700 mt-1">
-                Graded by {project.faculty_name || 'Guide'}
+          <div className="text-center">
+            <Award className={`w-7 h-7 mx-auto mb-1.5 ${project.faculty_score ? 'text-emerald-600' : 'text-slate-400'}`} />
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Official Internal Score
+            </div>
+            {project.faculty_score ? (
+              <div className="text-3xl font-extrabold text-emerald-700 tabular-nums mt-1">
+                {project.faculty_score} <span className="text-base font-semibold text-emerald-600">/ 100</span>
               </div>
-            </>
-          ) : (
-            <div className="text-sm font-semibold text-slate-500 mt-2">Pending Supervisor Grading</div>
+            ) : (
+              <div className="text-sm font-semibold text-slate-500 mt-2">Pending Faculty Grading</div>
+            )}
+          </div>
+
+          {project.faculty_score && Object.keys(rubric).length > 0 && (
+            <div className="space-y-2 mt-4 pt-3 border-t border-emerald-200/70 text-[11px]">
+              {[
+                { label: 'Implementation', val: rubric.implementation, max: 35 },
+                { label: 'SRS & Architecture', val: rubric.srs, max: 25 },
+                { label: 'Testing', val: rubric.testing, max: 20 },
+                { label: 'Viva & Docs', val: rubric.viva, max: 20 },
+              ].map((item) => (
+                <div key={item.label}>
+                  <div className="flex justify-between font-semibold text-slate-700 mb-0.5">
+                    <span>{item.label}</span>
+                    <span className="tabular-nums">
+                      {item.val ?? 0}/{item.max}
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-emerald-100 overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-600 rounded-full"
+                      style={{ width: `${Math.min(100, ((item.val ?? 0) / item.max) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </div>
 
       {/* Capstone Team Members */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-blue-700" />
-            <h2 className="text-base font-bold text-slate-900">Capstone Project Team</h2>
+            <Users className="w-4 h-4 text-slate-600" />
+            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Capstone Team Roster</h2>
           </div>
           <button
             type="button"
@@ -193,11 +391,11 @@ export default function StudentOverviewPage({ project, logs, user, onProjectUpda
             }}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-900 cursor-pointer"
           >
-            <Pencil className="w-3.5 h-3.5" /> {editingTeam ? 'Cancel' : 'Edit Team Roster'}
+            <Pencil className="w-3.5 h-3.5" /> {editingTeam ? 'Cancel' : 'Edit Team'}
           </button>
         </div>
 
-        <div className="mt-2 text-sm text-slate-700 font-mono bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+        <div className="mt-2.5 text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
           {project.team_members || user.full_name}
         </div>
 
@@ -213,23 +411,27 @@ export default function StudentOverviewPage({ project, logs, user, onProjectUpda
             <button
               type="submit"
               disabled={savingTeam}
-              className="rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-4 py-2 cursor-pointer disabled:opacity-60"
+              className="rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 cursor-pointer disabled:opacity-60"
             >
-              {savingTeam ? 'Saving...' : 'Save Team'}
+              {savingTeam ? 'Saving...' : 'Save Roster'}
             </button>
           </form>
         )}
       </div>
 
       {/* Velocity Chart */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
-        <h2 className="text-base font-bold text-slate-900 mb-3">Milestone Performance Velocity</h2>
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">
+          Milestone Performance Velocity
+        </h2>
         <VelocityChart logs={logs} currentPhase={project.current_phase} />
       </div>
 
-      {/* 8-Phase Visual Roadmap */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
-        <h2 className="text-base font-bold text-slate-900 mb-3">8-Phase Academic Execution Roadmap</h2>
+      {/* 8-Phase Roadmap */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">
+          8-Phase Academic Execution Roadmap
+        </h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {PHASES.map(({ number, name }) => {
             const cleanName = name.split(': ').slice(1).join(': ');
@@ -241,15 +443,15 @@ export default function StudentOverviewPage({ project, logs, user, onProjectUpda
                 key={number}
                 className={`rounded-xl p-3.5 border transition ${
                   isDone
-                    ? 'bg-emerald-50/80 border-emerald-200'
+                    ? 'bg-emerald-50/60 border-emerald-200'
                     : isActive
-                    ? 'bg-blue-50 border-blue-500 ring-2 ring-blue-500/15'
+                    ? 'bg-blue-50/70 border-blue-500 ring-2 ring-blue-500/10'
                     : 'bg-slate-50 border-slate-200 opacity-80'
                 }`}
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <span
-                    className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md ${
+                    className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
                       isDone
                         ? 'bg-emerald-100 text-emerald-800'
                         : isActive
@@ -260,15 +462,15 @@ export default function StudentOverviewPage({ project, logs, user, onProjectUpda
                     PHASE {number}
                   </span>
                   {isDone ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
                       <CheckCircle2 className="w-3.5 h-3.5" /> Verified
                     </span>
                   ) : isActive ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-700">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700">
                       <Clock className="w-3.5 h-3.5" /> Active
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
                       <Circle className="w-3 h-3" /> Upcoming
                     </span>
                   )}

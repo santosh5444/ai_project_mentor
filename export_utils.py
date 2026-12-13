@@ -59,7 +59,7 @@ def generate_docx_report(
 
     tag_p = doc.add_paragraph()
     tag_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    tag_run = tag_p.add_run("AI Academic Project Mentor (AAPM) • Infosys Capstone Standard\n")
+    tag_run = tag_p.add_run("AI Academic Project Mentor (AAPM) • University Capstone Standard\n")
     tag_run.font.size = Pt(10)
     tag_run.font.italic = True
 
@@ -192,7 +192,7 @@ def generate_markdown_report(
 **Student / Team:** {team_members if team_members else student_name} ({student_college if student_college else 'Engineering College'})  
 **Project Guide:** {faculty_name if faculty_name else 'Department Supervisor'} ({faculty_college if faculty_college else 'Mentoring Institution'})  
 {collab_str}**Generated On:** {datetime.now().strftime('%Y-%m-%d %H:%M')}  
-**Standard:** Infosys AAPM Academic Capstone Specification  
+**Standard:** Academic Capstone Specification  
 
 ---
 

@@ -1,22 +1,22 @@
 import { useEffect, useState } from 'react';
-import { Rocket, Sparkles } from 'lucide-react';
+import { Rocket, Layers } from 'lucide-react';
 import { apiRequest } from '../api';
 
 const SAMPLES = [
   {
-    label: 'AI Support Chatbot',
+    label: 'AI Customer Support Assistant',
     title: 'AI-Powered Customer Support Chatbot',
-    idea: 'I want to build an AI-powered customer support chatbot using Generative AI and vector search to answer customer queries automatically.',
+    idea: 'Build a retrieval-augmented customer support chatbot using vector search and LLM orchestration to answer queries with source citations.',
   },
   {
-    label: 'Smart Face Attendance',
+    label: 'Smart Attendance System',
     title: 'Smart Face Attendance Management System',
-    idea: 'An automated student attendance management system using Computer Vision, Face Recognition, and real-time logging with anti-spoofing.',
+    idea: 'An automated student attendance management system using Computer Vision, face recognition, and anti-spoofing with real-time reporting.',
   },
   {
-    label: 'Cyber Threat Intrusion',
+    label: 'Network Intrusion Detector',
     title: 'Cyber Threat & Intrusion Detection System',
-    idea: 'A machine learning system for real-time network intrusion and anomalous cyber threat detection using packet classification.',
+    idea: 'A machine learning pipeline for real-time network intrusion and anomalous traffic classification with alert reporting.',
   },
 ];
 
@@ -67,19 +67,21 @@ export default function StudentNewProjectPage({ user, onProjectCreated }) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl bg-gradient-to-br from-slate-900 to-blue-900 text-white p-6 shadow-md">
-        <div className="inline-flex items-center gap-1.5 bg-white/15 border border-white/25 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider mb-3">
-          <Sparkles className="w-3.5 h-3.5" /> Multi-Agent Project Generator
+      <div className="rounded-2xl bg-slate-900 text-white p-6 shadow-sm border border-slate-800">
+        <div className="inline-flex items-center gap-1.5 bg-white/10 border border-white/15 px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider mb-3 text-slate-200">
+          <Layers className="w-3.5 h-3.5 text-blue-400" /> Capstone Proposal Builder
         </div>
         <h1 className="text-2xl font-extrabold">Propose New Capstone Project</h1>
-        <p className="text-sm text-blue-100/90 mt-1.5 max-w-3xl leading-relaxed">
-          Provide your 2–3 line project concept and assign your faculty guide. Six specialized AI agents run in parallel to build your academic blueprint, architecture diagram, risk mitigation matrix, and 8-phase roadmap.
+        <p className="text-sm text-slate-300 mt-1.5 max-w-3xl leading-relaxed">
+          Describe your project concept in 2–3 lines and choose your faculty advisor. Specialized agents will generate your feasibility evaluation, scope, tech stack, risk matrix, architecture diagram, and 8-phase execution timeline.
         </p>
       </div>
 
-      {/* Instant Client-Side Starter Ideas */}
+      {/* Starter Ideas */}
       <div className="space-y-2">
-        <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Example Idea Starters</div>
+        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          Quick Idea Templates
+        </div>
         <div className="grid sm:grid-cols-3 gap-3">
           {SAMPLES.map((s) => (
             <button
@@ -89,7 +91,7 @@ export default function StudentNewProjectPage({ user, onProjectCreated }) {
                 setTitle(s.title);
                 setIdea(s.idea);
               }}
-              className="rounded-xl border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-300 px-4 py-3 text-left text-xs font-bold text-slate-800 transition cursor-pointer shadow-xs"
+              className="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 px-4 py-3 text-left text-xs font-bold text-slate-800 transition cursor-pointer shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
             >
               {s.label}
             </button>
@@ -97,7 +99,10 @@ export default function StudentNewProjectPage({ user, onProjectCreated }) {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+      <form
+        onSubmit={handleSubmit}
+        className="bg-white border border-slate-200 rounded-2xl p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4"
+      >
         <div className="grid md:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">Project Title</label>
@@ -111,7 +116,7 @@ export default function StudentNewProjectPage({ user, onProjectCreated }) {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Assign Faculty Supervisor</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Assign Faculty Advisor</label>
             <select
               value={facultyId}
               onChange={(e) => setFacultyId(e.target.value)}
@@ -128,7 +133,7 @@ export default function StudentNewProjectPage({ user, onProjectCreated }) {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Team Members & Roll Numbers</label>
+          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Team Members &amp; Roll Numbers</label>
           <input
             type="text"
             value={teamMembers}
@@ -139,13 +144,13 @@ export default function StudentNewProjectPage({ user, onProjectCreated }) {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Project Idea (2–3 lines)</label>
+          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Project Concept (2–3 lines)</label>
           <textarea
             rows={4}
             required
             value={idea}
             onChange={(e) => setIdea(e.target.value)}
-            placeholder="Describe what the system does, target users, and key technology..."
+            placeholder="Describe what the system does, target users, and core technology..."
             className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-blue-600"
           />
         </div>
@@ -159,12 +164,12 @@ export default function StudentNewProjectPage({ user, onProjectCreated }) {
         <button
           type="submit"
           disabled={generating}
-          className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-800 to-blue-600 hover:from-blue-900 hover:to-blue-700 text-white font-bold text-sm py-3 shadow-md shadow-blue-600/20 transition disabled:opacity-60 cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm py-3 shadow-xs transition disabled:opacity-60 cursor-pointer"
         >
           <Rocket className="w-4 h-4" />
           {generating
-            ? '6 Parallel AI Agents Generating Blueprint (usually 8–15s)...'
-            : 'Generate Blueprint via Parallel AI Agents'}
+            ? 'Generating Academic Blueprint (usually 8–15s)...'
+            : 'Generate Complete Project Blueprint'}
         </button>
       </form>
     </div>

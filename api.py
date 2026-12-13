@@ -159,6 +159,10 @@ class UpdateTeamRequest(BaseModel):
     team_members: str = Field(..., min_length=1)
 
 
+class UpdateFacultyRequest(BaseModel):
+    faculty_id: int
+
+
 class AuditSubmissionRequest(BaseModel):
     week_number: int = Field(..., ge=1, le=8)
     phase_name: str
@@ -299,6 +303,13 @@ def update_team(project_id: int, req: UpdateTeamRequest, user: Dict[str, Any] = 
     authorize_project_access(project_id, user, require_owner=True)
     database.update_project_team(project_id, req.team_members)
     return {"ok": True, "team_members": req.team_members.strip()}
+
+
+@app.patch("/api/projects/{project_id}/faculty")
+def update_faculty(project_id: int, req: UpdateFacultyRequest, user: Dict[str, Any] = Depends(get_current_user)):
+    authorize_project_access(project_id, user, require_owner=True)
+    database.update_project_faculty(project_id, req.faculty_id)
+    return {"ok": True, "faculty_id": req.faculty_id}
 
 
 @app.get("/api/projects/{project_id}/export/{fmt}")

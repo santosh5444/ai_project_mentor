@@ -511,7 +511,7 @@ def render_auth_screen():
         st.markdown("""
         <div style="text-align: center; margin-bottom: 24px;">
             <div style="display: inline-flex; align-items: center; gap: 6px; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1D4ED8; font-size: 0.78rem; font-weight: 700; padding: 4px 14px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px;">
-                ✨ Infosys Internship Capstone Edition • Multi-Agent Architecture
+                🎓 Academic Capstone & Mentorship Platform
             </div>
             <h1 style="font-size: 2.1rem; font-weight: 800; color: #0F172A; margin: 0 0 8px 0; letter-spacing: -0.03em;">
                 AI Academic Project Mentor

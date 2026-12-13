@@ -15,18 +15,24 @@
 .markdown-body h4 {
   color: #0f172a;
   font-weight: 700;
-  margin-top: 1.1em;
+  margin-top: 1.15em;
   margin-bottom: 0.45em;
 }
 
+.markdown-body h1:first-child,
+.markdown-body h2:first-child,
+.markdown-body h3:first-child {
+  margin-top: 0;
+}
+
 .markdown-body h2 {
-  font-size: 1.15rem;
+  font-size: 1.08rem;
   border-bottom: 1px solid #e2e8f0;
-  padding-bottom: 0.25rem;
+  padding-bottom: 0.3rem;
 }
 
 .markdown-body h3 {
-  font-size: 1rem;
+  font-size: 0.96rem;
   color: #1e3a8a;
 }
 
@@ -51,22 +57,27 @@
 }
 
 .markdown-body li {
-  margin-bottom: 0.3em;
-  line-height: 1.55;
+  margin-bottom: 0.32em;
+  line-height: 1.6;
+}
+
+.markdown-body strong {
+  color: #0f172a;
+  font-weight: 600;
 }
 
 .markdown-body code {
   background-color: #f1f5f9;
   color: #1e3a8a;
-  padding: 0.12rem 0.35rem;
+  padding: 0.12rem 0.38rem;
   border-radius: 0.35rem;
-  font-size: 0.85em;
+  font-size: 0.84em;
 }
 
 .markdown-body pre {
   background-color: #0f172a;
   color: #e2e8f0;
-  padding: 0.9rem 1rem;
+  padding: 0.95rem 1.05rem;
   border-radius: 0.75rem;
   overflow-x: auto;
   margin: 0.75rem 0;
@@ -80,7 +91,35 @@
 
 .markdown-body blockquote {
   border-left: 3px solid #2563eb;
-  padding-left: 0.85rem;
+  background-color: #f8fafc;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0 0.5rem 0.5rem 0;
   color: #475569;
-  margin: 0.6rem 0;
+  margin: 0.65rem 0;
+}
+
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.85rem 0;
+  font-size: 0.85rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.markdown-body th {
+  background-color: #f8fafc;
+  color: #0f172a;
+  font-weight: 700;
+  text-align: left;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.markdown-body td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+  vertical-align: top;
 }
