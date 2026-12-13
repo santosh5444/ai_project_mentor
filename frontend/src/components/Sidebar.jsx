@@ -5,7 +5,6 @@ import {
   MessageSquare,
   PlusCircle,
   Users,
-  Building2,
   LogOut,
   GraduationCap,
   X,
@@ -21,7 +20,6 @@ export const STUDENT_NAV = [
 
 export const FACULTY_NAV = [
   { id: 'teams', label: 'Assigned Teams', icon: Users },
-  { id: 'registry', label: 'Department Registry', icon: Building2 },
 ];
 
 function getInitials(name = '') {

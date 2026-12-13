@@ -125,6 +125,8 @@ def authorize_project_access(project_id: int, user: Dict[str, Any], require_owne
         raise HTTPException(status_code=404, detail="Project not found")
     if user["role"] == "student" and proj["user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Access denied")
+    if user["role"] == "faculty" and proj.get("faculty_id") != user["id"]:
+        raise HTTPException(status_code=403, detail="Only the assigned mentor can access this project")
     if require_owner and proj["user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Only the project owner can perform this action")
     return proj
@@ -259,8 +261,8 @@ def list_projects(
     if user["role"] == "student":
         projects = database.get_student_project_list(user["id"])
         return {"projects": projects}
-    fac_filter = user["id"] if scope == "mine" else None
-    projects = [serialize_dates(p) for p in database.get_faculty_project_summaries(fac_filter)]
+    # Mentors can only view projects specifically allotted to them
+    projects = [serialize_dates(p) for p in database.get_faculty_project_summaries(user["id"])]
     return {"projects": projects}
 
 
@@ -548,7 +550,8 @@ def faculty_logs_batch(
 ):
     if user["role"] != "faculty":
         raise HTTPException(status_code=403, detail="Faculty access only")
-    ids = [int(x) for x in project_ids.split(",") if x.strip().isdigit()]
+    allowed_ids = {p["id"] for p in database.get_faculty_project_summaries(user["id"])}
+    ids = [int(x) for x in project_ids.split(",") if x.strip().isdigit() and int(x) in allowed_ids]
     grouped = database.get_progress_logs_batch(ids)
     serialized = {
         str(pid): [serialize_dates(item) for item in items]

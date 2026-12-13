@@ -8,7 +8,7 @@ import StudentBlueprintPage from './pages/StudentBlueprintPage';
 import StudentCodeAuditPage from './pages/StudentCodeAuditPage';
 import StudentMentorVivaPage from './pages/StudentMentorVivaPage';
 import StudentNewProjectPage from './pages/StudentNewProjectPage';
-import { FacultyTeamsPage, FacultyRegistryPage } from './pages/FacultyPages';
+import { FacultyTeamsPage } from './pages/FacultyPages';
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -250,10 +250,8 @@ export default function App() {
                 }}
               />
             )
-          ) : nav === 'teams' ? (
-            <FacultyTeamsPage user={user} />
           ) : (
-            <FacultyRegistryPage user={user} />
+            <FacultyTeamsPage user={user} />
           )}
         </main>
 
