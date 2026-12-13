@@ -354,6 +354,33 @@ export default function AuthPage({ onAuthSuccess }) {
           </div>
         </div>
       </div>
+
+      <footer className="border-t border-slate-200 bg-white/80 px-6 py-4 mt-auto">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+            <span className="font-bold text-slate-800">AI Academic Project Mentor</span>
+            <span className="text-slate-300">•</span>
+            <span>Student &amp; Faculty Capstone Platform</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setTab('signin')}
+              className="hover:text-slate-900 font-medium transition cursor-pointer"
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('register')}
+              className="hover:text-slate-900 font-medium transition cursor-pointer"
+            >
+              Register
+            </button>
+            <span className="text-slate-400">© {new Date().getFullYear()} AAPM</span>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
