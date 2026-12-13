@@ -49,13 +49,24 @@ export async function apiRequest(path, { method = 'GET', body = null, token = nu
   return res.json();
 }
 
+async function extractErrorDetail(res) {
+  let msg = `Export failed (${res.status})`;
+  try {
+    const data = await res.json();
+    if (data?.detail) msg = data.detail;
+  } catch {
+    // ignore non-JSON body
+  }
+  return msg;
+}
+
 export async function downloadProjectExport(projectId, fmt, filename) {
   const authToken = getStoredToken();
   const res = await fetch(`${API_BASE}/api/projects/${projectId}/export/${fmt}`, {
     headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
   });
   if (!res.ok) {
-    throw new Error(`Export failed (${res.status})`);
+    throw new Error(await extractErrorDetail(res));
   }
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
@@ -74,7 +85,7 @@ export async function fetchProjectExportText(projectId, fmt) {
     headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
   });
   if (!res.ok) {
-    throw new Error(`Export failed (${res.status})`);
+    throw new Error(await extractErrorDetail(res));
   }
   return res.text();
 }

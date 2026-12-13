@@ -216,7 +216,7 @@ export default function App() {
                 onGoNew={() => setNav('new')}
               />
             ) : nav === 'blueprint' ? (
-              <StudentBlueprintPage key={activeProject?.id || 'none'} project={activeProject} user={user} />
+              <StudentBlueprintPage key={activeProject?.id || 'none'} project={activeProject} logs={activeLogs} user={user} />
             ) : nav === 'audit' ? (
               <StudentCodeAuditPage
                 key={activeProject?.id || 'none'}

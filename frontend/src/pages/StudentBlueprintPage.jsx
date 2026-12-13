@@ -11,9 +11,110 @@ import {
   Copy,
   Check,
 } from 'lucide-react';
-import { downloadProjectExport, fetchProjectExportText } from '../api';
+import { downloadProjectExport, getChecklistItems } from '../api';
 import MarkdownView from '../components/MarkdownView';
 import MermaidDiagram from '../components/MermaidDiagram';
+
+function buildAiContextMarkdown(project, logs = [], user = {}) {
+  const bp = project?.blueprint || {};
+  const checklist = getChecklistItems(project);
+  const logById = {};
+  (logs || []).forEach((l) => {
+    logById[Number(l.week_number)] = l;
+  });
+
+  const totalItems = checklist.length;
+  const tickedItems = checklist.filter((i) => Boolean(logById[i.id])).length;
+  const verifiedItems = checklist.filter(
+    (i) => (logById[i.id]?.faculty_status || '').toLowerCase() === 'verified'
+  ).length;
+  const pct = totalItems > 0 ? Math.round((tickedItems / totalItems) * 100) : 0;
+
+  const lines = [];
+  checklist.forEach((item) => {
+    const indent = item.parent_id ? '  ' : '';
+    const log = logById[item.id];
+    const mark = log ? 'x' : ' ';
+    const status = log ? log.faculty_status || 'Pending Verification' : 'Not Started';
+    lines.push(`${indent}- [${mark}] **${item.title}** _(Status: ${status})_`);
+    if (log) {
+      const note = (log.tasks_completed || '').trim();
+      if (note && note !== `Completed ${item.title}`) {
+        lines.push(`${indent}  - Student Note: ${note}`);
+      }
+      if (log.github_link) {
+        lines.push(`${indent}  - Link: ${log.github_link}`);
+      }
+      if (log.faculty_comment) {
+        lines.push(`${indent}  - Mentor Remark: ${log.faculty_comment}`);
+      }
+    }
+  });
+
+  const checklistBlock = lines.length > 0 ? lines.join('\n') : '- No checklist items configured yet.';
+  const team = project.team_members || project.student_name || user?.full_name || 'Student';
+
+  return `# AI PROJECT BUILDER CONTEXT — ${project.title}
+
+> **How to use this file:** Upload or paste this entire file into any AI assistant (ChatGPT, Claude, Gemini, Cursor, GitHub Copilot, or Antigravity). It gives the AI complete context on what you are building, your tech stack, architecture, current checklist progress, and mentor feedback so it can help you code, debug, and finish faster.
+
+---
+
+## 1. Project Identity & Live Status
+- **Project Title:** ${project.title}
+- **Problem / Core Idea:** ${project.project_idea || ''}
+- **Student / Team:** ${team} (${project.student_college || user?.college || 'Independent / College'})
+- **Assigned Mentor:** ${project.faculty_name || 'Unassigned'} (${project.faculty_college || 'N/A'})
+- **Overall Status:** ${project.status || 'In Progress'}
+- **Completion Progress:** ${pct}% (${tickedItems}/${totalItems} ticked, ${verifiedItems}/${totalItems} mentor-verified)
+- **Viva Voce Clearance:** ${project.sign_off_date || 'Not yet cleared'}
+- **Mentor Remarks:** ${project.faculty_feedback || 'None yet.'}
+- **Mentor Action Items:** ${project.supervisor_action_items || 'None yet.'}
+
+---
+
+## 2. Live Progress Checklist (Completed vs Remaining)
+${checklistBlock}
+
+---
+
+## 3. Executive Overview & Feasibility
+${bp.mentor_report || ''}
+
+### Feasibility & Concept Notes
+${bp.idea || ''}
+
+---
+
+## 4. Project Scope, Objectives & Requirements
+${bp.scope || ''}
+
+---
+
+## 5. Recommended Technology Stack
+${bp.technology || ''}
+
+---
+
+## 6. Execution Timeline & Phases
+${bp.planning || ''}
+
+---
+
+## 7. Risk Assessment & Mitigations
+${bp.risks || ''}
+
+---
+
+## 8. Architecture Diagrams & Technical Documentation
+${bp.documentation || ''}
+
+---
+
+## Suggested Prompt to Send With This File
+> "Read the entire project context above (tech stack, scope, architecture, and live checklist). Look at what is already completed vs. 'Not Started' or 'Needs Revision', and help me build the next uncompleted step cleanly, file by file."
+`;
+}
 
 const SECTIONS = [
   { key: 'mentor_report', title: '1. Executive Mentor Report & Viva Guide', defaultOpen: true },
@@ -25,7 +126,7 @@ const SECTIONS = [
   { key: 'documentation', title: '7. Abstract, Synopsis & Academic Documentation', defaultOpen: false },
 ];
 
-export default function StudentBlueprintPage({ project, user }) {
+export default function StudentBlueprintPage({ project, logs = [], user }) {
   const [openMap, setOpenMap] = useState(() => {
     const init = { diagram: true };
     SECTIONS.forEach((s) => {
@@ -67,6 +168,19 @@ export default function StudentBlueprintPage({ project, user }) {
 
   const handleExport = async (fmt, filename) => {
     setExportError('');
+    if (fmt === 'ai') {
+      const content = buildAiContextMarkdown(project, logs, user);
+      const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      return;
+    }
     setDownloading(fmt);
     try {
       await downloadProjectExport(project.id, fmt, filename);
@@ -81,7 +195,7 @@ export default function StudentBlueprintPage({ project, user }) {
     setExportError('');
     setCopyingAi(true);
     try {
-      const text = await fetchProjectExportText(project.id, 'ai');
+      const text = buildAiContextMarkdown(project, logs, user);
       await navigator.clipboard.writeText(text);
       setCopiedAi(true);
       setTimeout(() => setCopiedAi(false), 2200);
