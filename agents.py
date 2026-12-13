@@ -598,7 +598,13 @@ Do not give the answer. Keep the tone academic, formal, and authoritative.
 
     # Evaluate student's answer and generate next question or final verdict
     is_final = (current_q_index >= len(VIVA_TOPICS) - 1)
-    
+    if is_final:
+        task_instruction = "Provide final summary remarks on the student's overall viva readiness."
+        section_heading = "🎓 Final Viva Readiness Verdict:"
+    else:
+        task_instruction = f"Ask Question {current_q_index + 2} of 5 focusing on: {VIVA_TOPICS[current_q_index + 1]}"
+        section_heading = f"❓ Question {current_q_index + 2} of 5:"
+
     prompt = f"""
 You are the University External Viva Voce Examiner evaluating a student defense for:
 Title: "{project_title}"
@@ -614,14 +620,14 @@ Student's Answer:
    - Missing points or weaknesses an external examiner would catch.
    - The ideal answer / how they should improve.
 2. Award a score for this answer between 1 and 10.
-3. {'Provide final summary remarks on the student\'s overall viva readiness.' if is_final else f'Ask Question {current_q_index + 2} of 5 focusing on: ' + VIVA_TOPICS[current_q_index + 1]}
+3. {task_instruction}
 
 Output format:
 SCORE: <integer 1-10>
 ### 📝 Examiner Assessment:
 <your constructive evaluation>
 
-### {'🎓 Final Viva Readiness Verdict:' if is_final else f'❓ Question {current_q_index + 2} of 5:'}
+### {section_heading}
 <the verdict or next question>
 """
     response = ask_ai(prompt, client, max_tokens=1000)
