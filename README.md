@@ -1,6 +1,6 @@
 # AI Academic Project Mentor (AAPM)
 
-A full-stack **FastAPI + React (Vite + Tailwind CSS)** academic capstone and project mentorship platform for university student teams and faculty advisors.
+A full-stack **FastAPI + React (Vite + Tailwind CSS)** project planning, progress tracking, and mentorship platform for students, college faculty, and industry mentors.
 
 ---
 
@@ -14,10 +14,9 @@ React SPA (Vite + Tailwind)  ──►  FastAPI REST API (api.py)
 AI Agent Orchestrator           PostgreSQL / SQLite             Document Export Engine
     (agents.py)                    (database.py)                   (export_utils.py)
         │                               │                               │
-• Idea, Scope, Tech,           • Users & HMAC Auth             • Word Report (.docx)
-  Timeline, Risk & Docs        • Projects & Invite Codes       • Presentation (.pptx)
-• Code Audit & Pytest          • Progress Logs & Audits        • Markdown (.md)
-• Mentor Q&A & Mock Viva       • Mentor Chat History
+• Idea, Scope, Tech,           • Users & PBKDF2/HMAC Auth      • AI Context Pack (.md)
+  Timeline, Risk & Docs        • Editable Checklists & Links   • Word Report (.docx)
+• AI Chat & Mock Viva          • Per-Tab Sessions & Scoped DB  • Presentation (.pptx)
 ```
 
 ---
@@ -25,18 +24,16 @@ AI Agent Orchestrator           PostgreSQL / SQLite             Document Export 
 ## Key Capabilities
 
 ### Student Workspace
-- **Account Registration & Role-Based Sign-In:** Register directly as a Student or Faculty Advisor with department and institution metadata.
-- **Multi-Agent Blueprint Generation:** Enter a project title and 2–3 line concept; 6 specialized agents run in parallel via Groq (`ThreadPoolExecutor`) followed by a Master Mentor synthesis to produce Feasibility, Scope, Tech Stack, 8-Phase Roadmap, Risk Matrix, Synopsis, and interactive **Mermaid.js** System Architecture Diagrams.
-- **Project Overview & Lifecycle Management:** Live KPI metrics, Milestone Performance Velocity chart, 8-Phase Execution Roadmap, Team Roster editor, Faculty Advisor selector, copyable invite codes (`PRJ-XXXX`), and project deletion.
-- **1-Click Academic Exports:** Download formatted **Word Reports (`.docx`)** (including faculty grading & endorsement certificate when reviewed), **PowerPoint Decks (`.pptx`)**, and **Markdown (`.md`)**.
-- **Code Submission, Technical Audit & Pytest Generator:** Upload code files or paste snippets to receive a milestone audit score (0–100), refactoring guidance, and a downloadable/copyable `test_suite.py` Pytest suite.
-- **AI Mentor Chat & Mock Viva Simulator:** Persistent project-aware Q&A chat plus a 5-question External Examiner Viva Voce rehearsal with per-answer scoring (1–10) and Readiness Certificate.
+- **Account Registration & Per-Tab Sessions:** Register as a Student or Mentor (Faculty / Industry) with organization metadata. Per-tab `sessionStorage` keeps Student and Mentor sessions isolated across browser tabs.
+- **Multi-Agent Blueprint Generation:** Enter a project title and 2–3 line concept; specialized agents run in parallel via Groq to generate Feasibility, Scope, Tech Stack, Execution Roadmap, Risk Matrix, Synopsis, and interactive **Mermaid.js** Architecture Diagrams.
+- **Project Overview & Per-User Numbering:** Projects start at `#1` per user, showing live completion %, Mentor Verification status, Team Roster editor, Mentor selector (same-institution & external/company mentors), copyable invite codes (`PRJ-XXXX`), and deletion.
+- **1-Click Exports & AI Context Pack:** Download **AI Context Pack (`.md`)** (or copy to clipboard in 1 click) to give any AI assistant complete project context, alongside **Word Reports (`.docx`)**, **PowerPoint Decks (`.pptx`)**, and **Markdown (`.md`)**.
+- **Editable Progress Checklist & Sub-Tasks:** Tick phases, add custom checklist items or indented sub-tasks, rename/delete items, attach notes or GitHub/demo links with instant 0ms optimistic updates, and track mentor verification (`Verified`, `Pending Verification`, `Needs Revision`).
+- **AI Chat & Mock Viva Simulator:** General-purpose AI Chat for everyday coding/study doubts and project help, plus a 5-question External Examiner Viva rehearsal with Readiness Certificate.
 
-### Faculty Portal
-- **Assigned Teams & Invite-Code Linking:** View assigned student teams or link to any student project using its `PRJ-XXXX` invite code.
-- **Triage & Search:** Filter by status (*Needs Revision*, *Viva Cleared*, *In Progress*) and search by project title or student name.
-- **University Evaluation Studio:** Grade teams across a 100-point rubric (*Implementation 35*, *SRS & Architecture 25*, *Testing 20*, *Viva & Docs 20*), assign mandatory action items, update status, and grant official Viva Clearance.
-- **Department Capstone Registry:** Searchable overview of all registered projects across the department.
+### Mentor Portal
+- **Strictly Scoped Allotted Teams:** Mentors only view teams specifically allotted to them (or linked via `PRJ-XXXX`), supporting both college faculty and external/company mentors.
+- **Milestone Verification & Viva Clearance:** Inspect student-ticked tasks, custom sub-tasks, notes, and links; click **Verify** or **Revision** per item with inline notes; download the team's **Blueprint Report (`.docx`)**; update mentor remarks/action items; and grant official **Viva Clearance**.
 
 ---
 
