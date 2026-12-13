@@ -368,7 +368,7 @@ def generate_pptx_deck(
     # Slide 6: Recommended Technology Stack
     s6 = create_slide("5. Technology Stack & Frameworks", "Production-grade, industry-standard toolchain")
     add_bullet_content(s6, [
-        "• Frontend / User Interface: Streamlit / React for reactive, clean, and interactive user interactions.",
+        "• Frontend / User Interface: React / Vite single-page web application with responsive Tailwind UI.",
         "• Backend & API Engine: Python / FastAPI providing high-throughput async endpoint routing.",
         "• AI / LLM / ML Layer: Groq Inference Engine / LangChain / Hugging Face with open-source fallbacks.",
         "• Database & Vector Store: SQLite / PostgreSQL for application data; ChromaDB / FAISS for embeddings.",
@@ -390,7 +390,7 @@ def generate_pptx_deck(
         "• Risk: Dataset Scarcity / Quality -> Mitigation: Kaggle open datasets, synthetic data augmentation, and public APIs.",
         "• Risk: API Costs & Token Limits -> Mitigation: Groq high-speed free tier, local Ollama fallbacks, and response caching.",
         "• Risk: Live Demo Connectivity Issues -> Mitigation: Pre-cached offline response fallback and local video demonstration.",
-        "• Risk: Deadline Overrun -> Mitigation: Strict adherence to MVP milestone deliverables and weekly supervisor signoffs."
+        "• Risk: Deadline Overrun -> Mitigation: Strict adherence to MVP milestone deliverables and mentor signoffs."
     ])
 
     # Slide 9: Software Testing & Validation

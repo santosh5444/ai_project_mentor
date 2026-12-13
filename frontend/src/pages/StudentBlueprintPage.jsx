@@ -84,7 +84,7 @@ export default function StudentBlueprintPage({ project, user }) {
             <h1 className="text-2xl font-extrabold text-slate-900 mt-1">{project.title}</h1>
             <div className="text-xs text-slate-500 mt-1">
               Team: <strong className="text-slate-700">{project.team_members || user.full_name}</strong> &nbsp;•&nbsp;
-              Advisor: <strong className="text-slate-700">{project.faculty_name || 'Unassigned'}</strong>
+              Mentor: <strong className="text-slate-700">{project.faculty_name || 'Unassigned'}</strong>
             </div>
           </div>
 
