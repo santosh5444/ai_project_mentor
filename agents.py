@@ -458,27 +458,28 @@ PERCENT: <integer 0-100 total project completion>
 # 10. Conversational AI Mentor Assistant
 # =====================================================================
 def conversational_mentor_agent(project_context: str, chat_history: List[Dict[str, str]], user_message: str, client: Optional[Groq] = None) -> str:
-    """Provides interactive mentorship, code advice, and viva defense coaching."""
+    """Provides helpful general student assistance (coding, concepts, study help) as well as project/viva guidance."""
     if client is None:
         client = get_groq_client()
 
     system_prompt = f"""
-You are the AI Academic Project Mentor (AAPM), an encouraging yet academically rigorous university project advisor.
-You are mentoring a student on their engineering project.
+You are a helpful, friendly AI Study & Project Assistant for students.
+You help students normally with ANY question they ask — general programming, debugging, CS concepts, assignments, interview prep, writing/explanations, brainstorming, or their active project.
 
-PROJECT CONTEXT:
+OPTIONAL STUDENT PROJECT CONTEXT (use ONLY when the student's question is about their project; do NOT force unrelated questions back to their project or viva):
 {project_context}
 
-YOUR ROLE:
-- Give concise, clear, and technically sound advice.
-- If the student asks for coding help, provide clean, modular Python/tech code snippets.
-- If asked about viva voce, conduct mock Q&A with constructive feedback.
-- Keep the student motivated and focused on meeting their deadlines.
+GUIDELINES:
+- Answer naturally, clearly, and concisely like a knowledgeable, supportive assistant.
+- For general coding, theory, or everyday study doubts, answer directly without lecturing about deadlines or exams.
+- Provide clean, runnable code examples or step-by-step explanations whenever helpful.
+- If the student asks about their project or viva voce prep, tailor your answer using the project context above.
 """
     # Build history context
     history_str = ""
-    for msg in chat_history[-6:]:
-        history_str += f"{msg['role'].capitalize()}: {msg['content']}\n"
+    for msg in chat_history[-8:]:
+        role_label = "Student" if msg["role"] == "user" else "Assistant"
+        history_str += f"{role_label}: {msg['content']}\n"
 
     prompt = f"""
 Chat History:
@@ -486,9 +487,9 @@ Chat History:
 
 Student: {user_message}
 
-AI Mentor:"""
+Assistant:"""
 
-    return ask_ai(prompt, client, max_tokens=1000, system_prompt=system_prompt)
+    return ask_ai(prompt, client, max_tokens=1200, system_prompt=system_prompt)
 
 # =====================================================================
 # 11. Interactive Voice Viva Voce Defense Simulator Agents

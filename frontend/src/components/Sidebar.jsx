@@ -14,7 +14,7 @@ export const STUDENT_NAV = [
   { id: 'overview', label: 'Project Overview', icon: LayoutDashboard },
   { id: 'blueprint', label: 'Blueprint & Specs', icon: FileText },
   { id: 'audit', label: 'Progress Checklist', icon: CheckSquare },
-  { id: 'chat', label: 'AI Mentor & Viva', icon: MessageSquare },
+  { id: 'chat', label: 'AI Chat & Viva', icon: MessageSquare },
   { id: 'new', label: 'New Proposal', icon: PlusCircle },
 ];
 

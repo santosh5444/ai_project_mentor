@@ -143,27 +143,27 @@ export default function StudentMentorVivaPage({ project }) {
 
   const quickPrompts = [
     {
-      label: 'Next Milestone Help',
-      text: `What exact deliverables should I focus on completing for Phase ${project.current_phase}?`,
+      label: 'Explain a Concept',
+      text: 'Explain how REST APIs, authentication tokens, and databases work together in simple terms with an example.',
     },
     {
-      label: 'Debug Architecture',
-      text: 'What is the best way to handle asynchronous background tasks between my frontend and AI backend?',
+      label: 'Debug Code / Error',
+      text: 'Help me understand and fix a bug step by step — what info should I share with you?',
     },
     {
-      label: 'Code Review Tips',
-      text: 'What error handling patterns should I add to my core service to pass external examiner review?',
+      label: 'Project Ideas & Help',
+      text: `Suggest practical features or clean improvements I can build for "${project.title}".`,
     },
     {
-      label: 'Viva Defense Prep',
-      text: 'What are the 3 most common reasons projects lose marks in the final university presentation?',
+      label: 'Viva / Interview Prep',
+      text: 'Give me clear, confident sample answers for common technical questions about my project.',
     },
   ];
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-extrabold text-slate-900">Mentorship &amp; Viva Voce Hub</h1>
+        <h1 className="text-2xl font-extrabold text-slate-900">AI Chat &amp; Viva Prep</h1>
         <p className="text-sm text-slate-500 mt-1">
           {project.title} • Phase {project.current_phase}/8 • {Math.round(Number(project.progress_percent || 0))}% complete
         </p>
@@ -178,7 +178,7 @@ export default function StudentMentorVivaPage({ project }) {
             activeTab === 'chat' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <MessageSquare className="w-4 h-4" /> Mentor Q&amp;A
+          <MessageSquare className="w-4 h-4" /> AI Chat
         </button>
         <button
           type="button"
@@ -194,9 +194,9 @@ export default function StudentMentorVivaPage({ project }) {
       {activeTab === 'chat' ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
           <div>
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Project Mentor Chat</h2>
+            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">AI Assistant Chat</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Ask about system architecture, debugging, testing strategy, or milestone deliverables.
+              Ask anything — normal study doubts, coding &amp; debugging help, concepts, or questions about your project.
             </p>
           </div>
 
@@ -244,7 +244,7 @@ export default function StudentMentorVivaPage({ project }) {
               ))
             )}
             {sendingChat && (
-              <div className="text-xs text-slate-500 font-medium animate-pulse">Mentor is composing response...</div>
+              <div className="text-xs text-slate-500 font-medium animate-pulse">AI Assistant is replying...</div>
             )}
             <div ref={chatEndRef} />
           </div>
@@ -266,7 +266,7 @@ export default function StudentMentorVivaPage({ project }) {
               type="text"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Ask your project mentor anything..."
+              placeholder="Ask anything — coding, study doubts, debugging, or your project..."
               className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-blue-600"
             />
             <button
