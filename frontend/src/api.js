@@ -68,6 +68,17 @@ export async function downloadProjectExport(projectId, fmt, filename) {
   URL.revokeObjectURL(url);
 }
 
+export async function fetchProjectExportText(projectId, fmt) {
+  const authToken = getStoredToken();
+  const res = await fetch(`${API_BASE}/api/projects/${projectId}/export/${fmt}`, {
+    headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+  });
+  if (!res.ok) {
+    throw new Error(`Export failed (${res.status})`);
+  }
+  return res.text();
+}
+
 export function isSameCollege(a, b) {
   const ca = (a || '').trim().toLowerCase();
   const cb = (b || '').trim().toLowerCase();

@@ -235,6 +235,111 @@ def generate_markdown_report(
 """
 
 
+def generate_ai_context_pack(
+    project: Dict[str, Any],
+    logs: Optional[List[Dict[str, Any]]] = None,
+) -> str:
+    """Generates a comprehensive, AI-ready project context Markdown file for any AI coding assistant."""
+    blueprint = project.get("blueprint") or {}
+    checklist = project.get("checklist") or []
+    log_by_id = {int(l["week_number"]): l for l in (logs or []) if l.get("week_number") is not None}
+
+    total_items = len(checklist)
+    ticked_items = sum(1 for item in checklist if item["id"] in log_by_id)
+    verified_items = sum(
+        1
+        for item in checklist
+        if item["id"] in log_by_id and (log_by_id[item["id"]].get("faculty_status") or "").lower() == "verified"
+    )
+    pct = round(float(project.get("progress_percent") or 0))
+
+    checklist_lines: List[str] = []
+    for item in checklist:
+        iid = item["id"]
+        is_sub = bool(item.get("parent_id"))
+        indent = "  " if is_sub else ""
+        log = log_by_id.get(iid)
+        mark = "x" if log else " "
+        status = (log.get("faculty_status") or "Pending Verification") if log else "Not Started"
+        line = f"{indent}- [{mark}] **{item['title']}** _(Status: {status})_"
+        checklist_lines.append(line)
+        if log:
+            note = (log.get("tasks_completed") or "").strip()
+            if note and note != f"Completed {item['title']}":
+                checklist_lines.append(f"{indent}  - Student Note: {note}")
+            if log.get("github_link"):
+                checklist_lines.append(f"{indent}  - Link: {log['github_link']}")
+            if log.get("faculty_comment"):
+                checklist_lines.append(f"{indent}  - Mentor Remark: {log['faculty_comment']}")
+
+    checklist_block = "\n".join(checklist_lines) if checklist_lines else "- No checklist items configured yet."
+    mentor_remarks = (project.get("faculty_feedback") or "").strip() or "None yet."
+    action_items = (project.get("supervisor_action_items") or "").strip() or "None yet."
+    sign_off = project.get("sign_off_date") or "Not yet cleared"
+
+    return f"""# AI PROJECT BUILDER CONTEXT — {project.get('title', 'Untitled Project')}
+
+> **How to use this file:** Upload or paste this entire file into any AI assistant (ChatGPT, Claude, Gemini, Cursor, GitHub Copilot, or Antigravity). It gives the AI complete context on what you are building, your tech stack, architecture, current checklist progress, and mentor feedback so it can help you code, debug, and finish faster.
+
+---
+
+## 1. Project Identity & Live Status
+- **Project Title:** {project.get('title', '')}
+- **Problem / Core Idea:** {project.get('project_idea', '')}
+- **Student / Team:** {project.get('team_members') or project.get('student_name', 'Student')} ({project.get('student_college') or 'Independent / College'})
+- **Assigned Mentor:** {project.get('faculty_name') or 'Unassigned'} ({project.get('faculty_college') or 'N/A'})
+- **Overall Status:** {project.get('status', 'In Progress')}
+- **Completion Progress:** {pct}% ({ticked_items}/{total_items} ticked, {verified_items}/{total_items} mentor-verified)
+- **Viva Voce Clearance:** {sign_off}
+- **Mentor Remarks:** {mentor_remarks}
+- **Mentor Action Items:** {action_items}
+- **Generated On:** {datetime.now().strftime('%Y-%m-%d %H:%M')}
+
+---
+
+## 2. Live Progress Checklist (Completed vs Remaining)
+{checklist_block}
+
+---
+
+## 3. Executive Overview & Feasibility
+{blueprint.get('mentor_report', '')}
+
+### Feasibility & Concept Notes
+{blueprint.get('idea', '')}
+
+---
+
+## 4. Project Scope, Objectives & Requirements
+{blueprint.get('scope', '')}
+
+---
+
+## 5. Recommended Technology Stack
+{blueprint.get('technology', '')}
+
+---
+
+## 6. Execution Timeline & Phases
+{blueprint.get('planning', '')}
+
+---
+
+## 7. Risk Assessment & Mitigations
+{blueprint.get('risks', '')}
+
+---
+
+## 8. Architecture Diagrams & Technical Documentation
+{blueprint.get('documentation', '')}
+
+---
+
+## Suggested Prompt to Send With This File
+> "Read the entire project context above (tech stack, scope, architecture, and live checklist). Look at what is already completed vs. 'Not Started' or 'Needs Revision', and help me build the next uncompleted step cleanly, file by file."
+"""
+
+
 def generate_pptx_deck(
     project_title: str,
     student_name: str,

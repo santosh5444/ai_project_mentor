@@ -26,6 +26,7 @@ from agents import (
     viva_defense_simulator,
 )
 from export_utils import (
+    generate_ai_context_pack,
     generate_docx_report,
     generate_markdown_report,
     generate_pptx_deck,
@@ -410,7 +411,15 @@ def export_project(project_id: int, fmt: str, user: Dict[str, Any] = Depends(get
             media_type="text/markdown",
             headers={"Content-Disposition": f'attachment; filename="{safe_name}_Blueprint.md"'},
         )
-    raise HTTPException(status_code=400, detail="Unsupported export format. Use docx, pptx, or md.")
+    if fmt == "ai":
+        logs = [serialize_dates(l) for l in database.get_progress_logs(project_id)]
+        ai_pack = generate_ai_context_pack(proj, logs)
+        return PlainTextResponse(
+            ai_pack,
+            media_type="text/markdown",
+            headers={"Content-Disposition": f'attachment; filename="{safe_name}_AI_Context.md"'},
+        )
+    raise HTTPException(status_code=400, detail="Unsupported export format. Use docx, pptx, md, or ai.")
 
 
 @app.put("/api/projects/{project_id}/checklist")

@@ -7,8 +7,11 @@ import {
   Presentation,
   FileCode2,
   ChevronsUpDown,
+  Bot,
+  Copy,
+  Check,
 } from 'lucide-react';
-import { downloadProjectExport } from '../api';
+import { downloadProjectExport, fetchProjectExportText } from '../api';
 import MarkdownView from '../components/MarkdownView';
 import MermaidDiagram from '../components/MermaidDiagram';
 
@@ -31,6 +34,8 @@ export default function StudentBlueprintPage({ project, user }) {
     return init;
   });
   const [downloading, setDownloading] = useState('');
+  const [copyingAi, setCopyingAi] = useState(false);
+  const [copiedAi, setCopiedAi] = useState(false);
   const [exportError, setExportError] = useState('');
 
   if (!project) {
@@ -69,6 +74,21 @@ export default function StudentBlueprintPage({ project, user }) {
       setExportError(err.message || 'Failed to download export.');
     } finally {
       setDownloading('');
+    }
+  };
+
+  const handleCopyAiContext = async () => {
+    setExportError('');
+    setCopyingAi(true);
+    try {
+      const text = await fetchProjectExportText(project.id, 'ai');
+      await navigator.clipboard.writeText(text);
+      setCopiedAi(true);
+      setTimeout(() => setCopiedAi(false), 2200);
+    } catch (err) {
+      setExportError(err.message || 'Could not copy AI context.');
+    } finally {
+      setCopyingAi(false);
     }
   };
 
@@ -128,6 +148,44 @@ export default function StudentBlueprintPage({ project, user }) {
             <Download className="w-4 h-4 text-emerald-700" />
             {downloading === 'md' ? 'Preparing Markdown...' : 'Export Markdown (.md)'}
           </button>
+        </div>
+
+        {/* AI Builder Context Export Banner */}
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+              <Bot className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xs sm:text-sm font-bold text-slate-900">
+                AI Project Context Pack (For Building with Any AI)
+              </div>
+              <p className="text-xs text-slate-600 mt-0.5">
+                One complete file with your idea, tech stack, architecture, live checklist progress, and mentor feedback — drop or paste into ChatGPT, Claude, Cursor, Gemini, or Antigravity.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={downloading === 'ai'}
+              onClick={() => handleExport('ai', `${safeSlug}_AI_Context.md`)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 text-xs font-bold transition cursor-pointer disabled:opacity-60"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {downloading === 'ai' ? 'Preparing...' : 'Download AI Context (.md)'}
+            </button>
+            <button
+              type="button"
+              disabled={copyingAi}
+              onClick={handleCopyAiContext}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50 text-slate-800 px-3.5 py-2 text-xs font-bold transition cursor-pointer disabled:opacity-60"
+            >
+              {copiedAi ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedAi ? 'Copied!' : copyingAi ? 'Copying...' : 'Copy for Any AI'}
+            </button>
+          </div>
         </div>
 
         {exportError && (
