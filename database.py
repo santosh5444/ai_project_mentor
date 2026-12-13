@@ -479,14 +479,12 @@ def register_user(username: str, password: str, role: str, full_name: str, email
 
         cursor.execute("SELECT id FROM users WHERE LOWER(username) = ?", (clean_uname,))
         if cursor.fetchone():
-            return False, f"The username '{clean_uname}' is already registered. Please choose another username or switch to 'Sign In'."
+            return False, "That username is not available. Please choose a different username."
 
         if clean_email:
-            cursor.execute("SELECT id, username FROM users WHERE LOWER(email) = ?", (clean_email,))
-            row = cursor.fetchone()
-            if row:
-                existing_uname = row["username"]
-                return False, f"The email '{clean_email}' is already registered (Username: '{existing_uname}'). You already have an account! Please switch to the 'Sign In' tab to log in."
+            cursor.execute("SELECT id FROM users WHERE LOWER(email) = ?", (clean_email,))
+            if cursor.fetchone():
+                return False, "An account with this email already exists. Please sign in or use a different email address."
 
         cursor.execute(
             "INSERT INTO users (username, password_hash, role, full_name, email, department, college) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -570,10 +568,10 @@ def authenticate_user(identifier: str, password: str) -> Optional[Dict[str, Any]
     return None
 
 def get_faculty_users() -> List[Dict[str, Any]]:
-    """Returns list of all registered faculty mentors."""
+    """Returns list of all registered faculty mentors without exposing email addresses."""
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT id, full_name, department, email, college FROM users WHERE role = 'faculty' ORDER BY full_name ASC")
+    cursor.execute("SELECT id, full_name, department, college FROM users WHERE role = 'faculty' ORDER BY full_name ASC")
     rows = cursor.fetchall()
     conn.close()
     return [dict(r) for r in rows]
@@ -600,8 +598,8 @@ def get_project_by_invite_code(invite_code: str) -> Optional[Dict[str, Any]]:
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("""
-        SELECT p.*, u.full_name as student_name, u.email as student_email, u.department as student_dept, u.college as student_college,
-               f.full_name as faculty_name, f.email as faculty_email, f.college as faculty_college
+        SELECT p.*, u.full_name as student_name, u.department as student_dept, u.college as student_college,
+               f.full_name as faculty_name, f.college as faculty_college
         FROM projects p
         JOIN users u ON p.user_id = u.id
         LEFT JOIN users f ON p.faculty_id = f.id
@@ -664,7 +662,7 @@ def get_student_projects(user_id: int) -> List[Dict[str, Any]]:
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("""
-        SELECT p.*, f.full_name as faculty_name, f.department as faculty_dept, f.email as faculty_email, f.college as faculty_college
+        SELECT p.*, f.full_name as faculty_name, f.department as faculty_dept, f.college as faculty_college
         FROM projects p 
         LEFT JOIN users f ON p.faculty_id = f.id
         WHERE p.user_id = ? 
@@ -700,7 +698,7 @@ def get_faculty_project_summaries(faculty_id: Optional[int] = None) -> List[Dict
         p.progress_percent, p.status, p.faculty_feedback, p.supervisor_action_items,
         p.team_members, p.faculty_score, p.faculty_score_breakdown, p.sign_off_date,
         p.invite_code, p.created_at, p.updated_at,
-        u.full_name as student_name, u.email as student_email, u.department as student_dept, u.college as student_college,
+        u.full_name as student_name, u.department as student_dept, u.college as student_college,
         f.full_name as faculty_name, f.college as faculty_college
     """
     if faculty_id:
@@ -748,7 +746,7 @@ def get_all_projects_for_faculty(faculty_id: Optional[int] = None) -> List[Dict[
     cursor = conn.cursor()
     if faculty_id:
         cursor.execute("""
-            SELECT p.*, u.full_name as student_name, u.email as student_email, u.department as student_dept, u.college as student_college,
+            SELECT p.*, u.full_name as student_name, u.department as student_dept, u.college as student_college,
                    f.full_name as faculty_name, f.college as faculty_college
             FROM projects p 
             JOIN users u ON p.user_id = u.id 
@@ -758,7 +756,7 @@ def get_all_projects_for_faculty(faculty_id: Optional[int] = None) -> List[Dict[
         """, (faculty_id,))
     else:
         cursor.execute("""
-            SELECT p.*, u.full_name as student_name, u.email as student_email, u.department as student_dept, u.college as student_college,
+            SELECT p.*, u.full_name as student_name, u.department as student_dept, u.college as student_college,
                    f.full_name as faculty_name, f.college as faculty_college
             FROM projects p 
             JOIN users u ON p.user_id = u.id 
@@ -781,8 +779,8 @@ def get_project_by_id(project_id: int) -> Optional[Dict[str, Any]]:
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("""
-        SELECT p.*, u.full_name as student_name, u.email as student_email, u.department as student_dept, u.college as student_college,
-               f.full_name as faculty_name, f.email as faculty_email, f.department as faculty_dept, f.college as faculty_college
+        SELECT p.*, u.full_name as student_name, u.department as student_dept, u.college as student_college,
+               f.full_name as faculty_name, f.department as faculty_dept, f.college as faculty_college
         FROM projects p 
         JOIN users u ON p.user_id = u.id 
         LEFT JOIN users f ON p.faculty_id = f.id
