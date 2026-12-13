@@ -251,14 +251,14 @@ export default function StudentOverviewPage({
               onClick={openFacultyEditor}
               className="text-[11px] font-semibold text-blue-700 hover:text-blue-900 cursor-pointer"
             >
-              {editingFaculty ? 'Close' : 'Change'}
+              {editingFaculty ? 'Close' : project.faculty_name ? 'Change' : 'Assign'}
             </button>
           </div>
           <div className="text-base font-bold text-slate-900 truncate">
-            {project.faculty_name || 'Unassigned'}
+            {project.faculty_name || 'Self-Guided'}
           </div>
           <div className="text-xs text-slate-500 mt-0.5 truncate">
-            {project.faculty_dept || 'Assign a mentor'}
+            {project.faculty_dept || (project.faculty_name ? 'Project Mentor' : 'No mentor linked yet — assign anytime')}
             {project.faculty_college ? ` • ${project.faculty_college}` : ''}
           </div>
           {project.faculty_college &&
@@ -326,9 +326,15 @@ export default function StudentOverviewPage({
             <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-900 font-medium">
               Revision requested by your mentor. Please resolve the action items listed below before your next review.
             </div>
+          ) : !project.faculty_name ? (
+            <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-xs sm:text-sm text-slate-700">
+              <strong>Self-Guided Mode:</strong> Tracking your own milestones and progress. Click{' '}
+              <strong>Assign</strong> on the Project Mentor card above or share invite code{' '}
+              <strong className="font-mono">{project.invite_code}</strong> anytime to connect a guide later.
+            </div>
           ) : (
             <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-xs sm:text-sm text-slate-700">
-              Assigned Mentor: <strong className="text-slate-900">{project.faculty_name || 'Pending assignment'}</strong>
+              Assigned Mentor: <strong className="text-slate-900">{project.faculty_name}</strong>
               {project.faculty_dept ? ` • ${project.faculty_dept}` : ''}
             </div>
           )}
@@ -352,7 +358,7 @@ export default function StudentOverviewPage({
 
         <div
           className={`rounded-2xl p-5 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.03)] border ${
-            project.sign_off_date || verifiedCount === 8
+            project.sign_off_date || (totalChecklist > 0 && verifiedCount === totalChecklist)
               ? 'bg-emerald-50/60 border-emerald-200'
               : 'bg-white border-slate-200'
           }`}

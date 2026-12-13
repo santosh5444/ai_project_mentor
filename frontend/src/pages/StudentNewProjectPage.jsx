@@ -134,7 +134,7 @@ export default function StudentNewProjectPage({ user, onProjectCreated }) {
               onChange={(e) => setFacultyId(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-blue-600"
             >
-              <option value="">Unassigned — Connect later via Invite Code (PRJ-XXXX)</option>
+              <option value="">Self-Guided / Solo (No Mentor Yet — Connect Anytime Later)</option>
               {facultyList.map((f) => (
                 <option key={f.id} value={f.id}>
                   {formatFacultyOption(f, user.college)}
