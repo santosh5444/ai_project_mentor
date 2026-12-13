@@ -1,0 +1,77 @@
+const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
+
+const TOKEN_KEY = 'aapm_auth_token';
+
+export function getStoredToken() {
+  return localStorage.getItem(TOKEN_KEY) || '';
+}
+
+export function setStoredToken(token) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+export async function apiRequest(path, { method = 'GET', body = null, token = null } = {}) {
+  const authToken = token ?? getStoredToken();
+  const headers = {};
+  if (body !== null) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    body: body !== null ? JSON.stringify(body) : undefined,
+  });
+
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data?.detail) message = data.detail;
+    } catch {
+      // ignore non-JSON error
+    }
+    const err = new Error(message);
+    err.status = res.status;
+    throw err;
+  }
+
+  return res.json();
+}
+
+export async function downloadProjectExport(projectId, fmt, filename) {
+  const authToken = getStoredToken();
+  const res = await fetch(`${API_BASE}/api/projects/${projectId}/export/${fmt}`, {
+    headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+  });
+  if (!res.ok) {
+    throw new Error(`Export failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+export const PHASES = [
+  { number: 1, name: 'Phase 1: Problem Identification & Literature Survey' },
+  { number: 2, name: 'Phase 2: Requirement Gathering & SRS Specification' },
+  { number: 3, name: 'Phase 3: System Architecture & UML Design' },
+  { number: 4, name: 'Phase 4: Core Backend & AI/ML Pipeline Setup' },
+  { number: 5, name: 'Phase 5: Frontend Integration & UI Development' },
+  { number: 6, name: 'Phase 6: System Testing & Performance Validation' },
+  { number: 7, name: 'Phase 7: Deployment & Containerization' },
+  { number: 8, name: 'Phase 8: Project Documentation, PPT & Viva Voce Prep' },
+];
