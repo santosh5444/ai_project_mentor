@@ -1,94 +1,88 @@
-# 🎓 AI Academic Project Mentor (AAPM)
-> *"Your Intelligent AI Guide from Project Idea to Final Submission"*
+# AI Academic Project Mentor (AAPM)
 
-An enterprise-grade, agentic AI platform built strictly according to the **Infosys Capstone Lecture Specification**. It streamlines academic project guidance by orchestrating multiple specialized AI agents to generate feasibility blueprints, track 8-week milestones, conduct mock viva examinations, and provide supervisor dashboards.
+A full-stack **FastAPI + React (Vite + Tailwind CSS)** academic capstone and project mentorship platform for university student teams and faculty advisors.
 
 ---
 
-## 🏗️ Architecture & Specialized AI Agents
+## Architecture
 
-```
-                     Student / Faculty Login
-                               │
-                ┌──────────────┴──────────────┐
-                ▼                             ▼
-        [Student Portal]              [Faculty Portal]
-                │                             │
-    Project Idea (2-3 lines)         Monitor All Teams
-                │                    Review Blueprints
-                ▼                    Add Supervisor Remarks
-       AI Orchestrator (Groq)
-                │
-   ┌────────────┼────────────┬────────────┬────────────┬────────────┐
-   ▼            ▼            ▼            ▼            ▼            ▼
-Idea         Scope         Tech       Timeline       Risk     Documentation
-Agent        Agent         Stack       Planning     Agent         Agent
-                           Agent        Agent                     (UML & SRS)
-   └────────────┬────────────┴────────────┴────────────┴────────────┘
-                ▼
-      Master Mentor Synthesis (Executive Report & Viva Voce Guide)
-                │
-        ┌───────┴────────┐
-        ▼                ▼
-8-Week Progress    Conversational
-Tracking Agent     AI Mentor (Q&A)
+```text
+React SPA (Vite + Tailwind)  ──►  FastAPI REST API (api.py)
+                                        │
+        ┌───────────────────────────────┼───────────────────────────────┐
+        ▼                               ▼                               ▼
+AI Agent Orchestrator           PostgreSQL / SQLite             Document Export Engine
+    (agents.py)                    (database.py)                   (export_utils.py)
+        │                               │                               │
+• Idea, Scope, Tech,           • Users & HMAC Auth             • Word Report (.docx)
+  Timeline, Risk & Docs        • Projects & Invite Codes       • Presentation (.pptx)
+• Code Audit & Pytest          • Progress Logs & Audits        • Markdown (.md)
+• Mentor Q&A & Mock Viva       • Mentor Chat History
 ```
 
-### 🤖 The 7 Core Specialist Agents:
-1. **Idea Evaluation Agent:** Evaluates feasibility, innovation, academic capstone suitability, and estimated timeline.
-2. **Scope Definition Agent:** Formulates objectives, top 5 core features, Functional (FR) and Non-Functional Requirements (NFR), and boundaries.
-3. **Technology Recommendation Agent:** Recommends modern, cost-effective tech stack (Frontend, Backend, AI/LLM, Database, Cloud Deployment).
-4. **Timeline Planning Agent:** Formulates an 8-Phase Academic Execution Roadmap from problem formulation to thesis submission.
-5. **Risk Assessment Agent:** Dedicated detection of dataset unavailability, API cost/limits, and deployment failures with actionable mitigations.
-6. **Documentation Agent:** Generates formal Abstract, Synopsis, Literature Survey, PPT Presentation outline, and **Mermaid.js System Architecture diagrams**.
-7. **Progress Tracking Agent:** Evaluates weekly student task updates against phase milestones, assigns an academic score (0-100), and provides actionable next steps.
+---
+
+## Key Capabilities
+
+### Student Workspace
+- **Account Registration & Role-Based Sign-In:** Register directly as a Student or Faculty Advisor with department and institution metadata.
+- **Multi-Agent Blueprint Generation:** Enter a project title and 2–3 line concept; 6 specialized agents run in parallel via Groq (`ThreadPoolExecutor`) followed by a Master Mentor synthesis to produce Feasibility, Scope, Tech Stack, 8-Phase Roadmap, Risk Matrix, Synopsis, and interactive **Mermaid.js** System Architecture Diagrams.
+- **Project Overview & Lifecycle Management:** Live KPI metrics, Milestone Performance Velocity chart, 8-Phase Execution Roadmap, Team Roster editor, Faculty Advisor selector, copyable invite codes (`PRJ-XXXX`), and project deletion.
+- **1-Click Academic Exports:** Download formatted **Word Reports (`.docx`)** (including faculty grading & endorsement certificate when reviewed), **PowerPoint Decks (`.pptx`)**, and **Markdown (`.md`)**.
+- **Code Submission, Technical Audit & Pytest Generator:** Upload code files or paste snippets to receive a milestone audit score (0–100), refactoring guidance, and a downloadable/copyable `test_suite.py` Pytest suite.
+- **AI Mentor Chat & Mock Viva Simulator:** Persistent project-aware Q&A chat plus a 5-question External Examiner Viva Voce rehearsal with per-answer scoring (1–10) and Readiness Certificate.
+
+### Faculty Portal
+- **Assigned Teams & Invite-Code Linking:** View assigned student teams or link to any student project using its `PRJ-XXXX` invite code.
+- **Triage & Search:** Filter by status (*Needs Revision*, *Viva Cleared*, *In Progress*) and search by project title or student name.
+- **University Evaluation Studio:** Grade teams across a 100-point rubric (*Implementation 35*, *SRS & Architecture 25*, *Testing 20*, *Viva & Docs 20*), assign mandatory action items, update status, and grant official Viva Clearance.
+- **Department Capstone Registry:** Searchable overview of all registered projects across the department.
 
 ---
 
-## ✨ Key Features
+## Local Development
 
-- **⚡ 5x Faster Parallel Inference:** Executes specialist agents concurrently via Groq's high-speed inference engine (`ThreadPoolExecutor`).
-- **👥 Role-Based Authentication & Supervisor Pairing:** Clean Student and Faculty portals powered by a local SQLite database (`mentor.db`) with assigned faculty mentors.
-- **👨‍🏫 Official University Grading Rubric:** Supervisors assign official internal marks across Implementation (35 pts), SRS/Architecture (25 pts), Testing (20 pts), and Viva readiness (20 pts).
-- **🎓 Verifiable Milestone Sign-off & Viva Clearance:** Faculty can grant official phase approvals and viva clearances with timestamps.
-- **📋 Mandatory Supervisor Directives:** Guides set actionable requirement checklists directly visible on student dashboards.
-- **👥 Capstone Team Rosters & Roll Numbers:** Support for multi-student teams with roll numbers, automatically embedded into formal reports.
-- **💻 Deep AI Code Audit & Progress Engine:** Students submit working code files or snippets; the AI audits code quality, security, provides refactored code snippets, and updates completion percentage.
-- **🧪 Automated Unit Test Generator (Pytest):** Generates ready-to-run `test_suite.py` test cases, boundary checks, and error assertions for submitted student code.
-- **🎓 External Examiner Mock Viva Simulator:** Simulates a 5-question university viva voce defense, scores technical answers (1-10), and issues a verifiable Viva Readiness Certificate.
-- **💬 Interactive AI Mentor:** Conversational assistant aware of the project's exact stack, offering real-time architecture, debugging, and milestone coaching.
-- **📄 1-Click Multi-Format Academic Export:** Download complete formal Academic Reports as formatted **Word Documents (`.docx`)** with official Supervisor Endorsement Certificates, **PowerPoint Presentation Decks (`.pptx`)**, or Markdown (`.md`).
-
----
-
-## 🚀 Quick Start Guide
-
-### 1. Requirements
-Ensure Python 3.10+ is installed and environment dependencies are available:
+### 1. Backend Setup (FastAPI)
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-api.txt
 ```
-
-### 2. Configure API Key
-Set your Groq API key in `.env`:
+Create a `.env` file in the project root:
 ```ini
 GROQ_API_KEY=gsk_your_groq_api_key_here
+AUTH_SECRET=replace-with-a-random-secret
+# Optional: omit to use local SQLite (mentor.db)
+DATABASE_URL=postgresql://user:password@host/dbname?sslmode=require
+```
+Start the API server:
+```bash
+uvicorn api:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-### 3. Launch the Application
+### 2. Frontend Setup (React + Vite)
 ```bash
-streamlit run app.py
+cd frontend
+npm install
+npm run dev
+```
+The Vite dev server runs at `http://localhost:5173` and proxies `/api/*` requests to `http://127.0.0.1:8000`.
+
+For a single-server production build locally:
+```bash
+cd frontend && npm run build && cd ..
+uvicorn api:app --host 0.0.0.0 --port 8000
 ```
 
 ---
 
-## 🔑 Pre-Seeded Demo Accounts
+## Cloud Deployment (Render + Vercel + PostgreSQL)
 
-You can use the **1-Click Demo Login** buttons on the login screen or enter the credentials below:
-
-| Role | Username | Password | Purpose |
-| :--- | :--- | :--- | :--- |
-| **👨‍🎓 Student** | `student1` | `student123` | Create blueprints, submit progress, chat with mentor |
-| **👨‍🏫 Faculty** | `faculty1` | `faculty123` | Monitor student teams, view logs, submit supervisor feedback |
-
-*(New accounts can also be created instantly using the **New Registration** tab).*
+1. **Backend on Render:**
+   - Create a **Python 3** Web Service from this repository (or deploy using `render.yaml`).
+   - Build Command: `pip install -r requirements-api.txt`
+   - Start Command: `uvicorn api:app --host 0.0.0.0 --port $PORT`
+   - Environment Variables: `GROQ_API_KEY`, `DATABASE_URL`, `AUTH_SECRET`, `CORS_ORIGINS`, `PYTHON_VERSION=3.11.11`.
+2. **Frontend on Vercel:**
+   - Import this repository with **Root Directory** set to `frontend` (`frontend/vercel.json` is configured for Vite SPA routing).
+   - Add Environment Variable `VITE_API_BASE` pointing to your Render backend URL.
+3. **Database:**
+   - Connect any managed PostgreSQL instance (Neon, Supabase, or Docker Compose Postgres) via `DATABASE_URL`; schema initialization runs automatically on startup.

@@ -223,6 +223,7 @@ export default function App() {
               </div>
             ) : nav === 'overview' ? (
               <StudentOverviewPage
+                key={activeProject?.id || 'none'}
                 project={activeProject}
                 logs={activeLogs}
                 user={user}
@@ -231,9 +232,10 @@ export default function App() {
                 onGoNew={() => setNav('new')}
               />
             ) : nav === 'blueprint' ? (
-              <StudentBlueprintPage project={activeProject} user={user} />
+              <StudentBlueprintPage key={activeProject?.id || 'none'} project={activeProject} user={user} />
             ) : nav === 'audit' ? (
               <StudentCodeAuditPage
+                key={activeProject?.id || 'none'}
                 project={activeProject}
                 logs={activeLogs}
                 onAuditSaved={(newLogs, newPhase, newPercent) => {
@@ -251,7 +253,7 @@ export default function App() {
                 }}
               />
             ) : nav === 'chat' ? (
-              <StudentMentorVivaPage project={activeProject} />
+              <StudentMentorVivaPage key={activeProject?.id || 'none'} project={activeProject} />
             ) : (
               <StudentNewProjectPage
                 user={user}

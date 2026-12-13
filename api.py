@@ -516,8 +516,12 @@ async def run_viva_step(
             )
             next_question = next_res.get("next_question", "")
 
+        evaluation_text = eval_res.get("evaluation", "")
+        if "### ❓ Question" in evaluation_text:
+            evaluation_text = evaluation_text.split("### ❓ Question", 1)[0].strip()
+
         return {
-            "evaluation": eval_res.get("evaluation", ""),
+            "evaluation": evaluation_text,
             "score": eval_res.get("score"),
             "next_question": next_question,
             "is_final": req.current_q_index >= 4,

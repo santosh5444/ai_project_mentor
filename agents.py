@@ -575,14 +575,14 @@ def viva_defense_simulator(
 
     topic_focus = VIVA_TOPICS[min(current_q_index, len(VIVA_TOPICS) - 1)]
 
-    # If first question (no prior user answer to evaluate)
-    if current_q_index == 0 or not user_answer.strip():
+    # If generating a standalone question (no user answer to evaluate yet)
+    if not user_answer.strip():
         prompt = f"""
 You are the University External Viva Voce Examiner for the engineering capstone project:
 Title: "{project_title}"
 Context: {project_context[:1000]}
 
-This is Question 1 of 5 in the final viva defense.
+This is Question {current_q_index + 1} of 5 in the final viva defense.
 Topic Focus: {topic_focus}
 
 Ask ONE direct, challenging, and professional technical question to test the student's foundational understanding of their project design.

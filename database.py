@@ -6,6 +6,12 @@ from datetime import datetime
 from typing import Optional, Dict, Any, List
 
 try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
+try:
     import psycopg2
     import psycopg2.extras
     PSYCOPG2_AVAILABLE = True
@@ -281,6 +287,7 @@ def init_db():
             full_name TEXT NOT NULL,
             email TEXT DEFAULT '',
             department TEXT DEFAULT 'Computer Science & Engineering',
+            college TEXT DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
         """)
@@ -294,9 +301,15 @@ def init_db():
             project_idea TEXT NOT NULL,
             blueprint_json TEXT NOT NULL,
             current_phase INTEGER DEFAULT 1,
-            progress_percent REAL DEFAULT 0.0,
-            status TEXT DEFAULT 'In Progress',
+            progress_percent REAL DEFAULT 10.0,
+            status TEXT DEFAULT 'Awaiting Mentor',
             faculty_feedback TEXT DEFAULT '',
+            team_members TEXT DEFAULT '',
+            supervisor_action_items TEXT DEFAULT '',
+            faculty_score INTEGER DEFAULT NULL,
+            faculty_score_breakdown TEXT DEFAULT '',
+            sign_off_date TEXT DEFAULT NULL,
+            invite_code TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY(user_id) REFERENCES users(id),
@@ -344,9 +357,9 @@ def init_db():
         cursor.execute("PRAGMA table_info(projects)")
         proj_cols = [r[1] for r in cursor.fetchall()]
         if "faculty_id" not in proj_cols:
-            cursor.execute("ALTER TABLE projects ADD COLUMN faculty_id INTEGER DEFAULT 2")
+            cursor.execute("ALTER TABLE projects ADD COLUMN faculty_id INTEGER DEFAULT NULL")
         if "team_members" not in proj_cols:
-            cursor.execute("ALTER TABLE projects ADD COLUMN team_members TEXT DEFAULT 'Aarav Sharma (21CS045)'")
+            cursor.execute("ALTER TABLE projects ADD COLUMN team_members TEXT DEFAULT ''")
         if "supervisor_action_items" not in proj_cols:
             cursor.execute("ALTER TABLE projects ADD COLUMN supervisor_action_items TEXT DEFAULT ''")
         if "faculty_score" not in proj_cols:
@@ -376,28 +389,31 @@ def init_db():
         if "department" not in user_cols:
             cursor.execute("ALTER TABLE users ADD COLUMN department TEXT DEFAULT 'Computer Science & Engineering'")
         if "college" not in user_cols:
-            cursor.execute("ALTER TABLE users ADD COLUMN college TEXT DEFAULT 'National Institute of Technology'")
+            cursor.execute("ALTER TABLE users ADD COLUMN college TEXT DEFAULT ''")
 
         conn.commit()
 
-    # Seed Default Accounts with distinctive colleges
-    seed_users = [
-        ("student1", "student123", "student", "Aarav Sharma", "aarav.cse@college.edu", "Computer Science & Engineering", "St. Xavier's Institute of Engineering"),
-        ("student2", "student123", "student", "Priya Patel", "priya.ai@college.edu", "Artificial Intelligence & Data Science", "Vellore Institute of Technology"),
-        ("faculty1", "faculty123", "faculty", "Dr. Ramesh Gupta", "r.gupta@college.edu", "AI & Machine Learning Dept", "National Institute of Technology"),
-        ("faculty2", "faculty123", "faculty", "Prof. Sunita Rao", "s.rao@college.edu", "Software Systems & Cloud Dept", "Indian Institute of Science & Tech")
+    # Remove any legacy seeded demo accounts and their sample data (never touch real user accounts)
+    legacy_demo_pairs = [
+        ("student1", hash_password("student123")),
+        ("student2", hash_password("student123")),
+        ("faculty1", hash_password("faculty123")),
+        ("faculty2", hash_password("faculty123")),
     ]
-    for uname, pword, role, fname, email, dept, col in seed_users:
-        cursor.execute("SELECT COUNT(*) FROM users WHERE username = ?", (uname,))
-        if cursor.fetchone()[0] == 0:
-            cursor.execute(
-                "INSERT INTO users (username, password_hash, role, full_name, email, department, college) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (uname, hash_password(pword), role, fname, email, dept, col)
-            )
-        else:
-            # Ensure college is updated for seed accounts
-            cursor.execute("UPDATE users SET college = ? WHERE username = ? AND (college IS NULL OR college = '' OR college = 'National Institute of Technology')", (col, uname))
-
+    for demo_uname, demo_hash in legacy_demo_pairs:
+        cursor.execute("SELECT id FROM users WHERE username = ? AND password_hash = ?", (demo_uname, demo_hash))
+        row = cursor.fetchone()
+        if row:
+            demo_uid = row[0]
+            cursor.execute("SELECT id FROM projects WHERE user_id = ?", (demo_uid,))
+            for prow in cursor.fetchall():
+                pid = prow[0]
+                cursor.execute("DELETE FROM progress_logs WHERE project_id = ?", (pid,))
+                cursor.execute("DELETE FROM chat_messages WHERE project_id = ?", (pid,))
+            cursor.execute("DELETE FROM projects WHERE user_id = ?", (demo_uid,))
+            cursor.execute("DELETE FROM chat_messages WHERE user_id = ?", (demo_uid,))
+            cursor.execute("UPDATE projects SET faculty_id = NULL WHERE faculty_id = ?", (demo_uid,))
+            cursor.execute("DELETE FROM users WHERE id = ?", (demo_uid,))
     conn.commit()
 
     # Backfill invite codes for existing projects
@@ -408,96 +424,6 @@ def init_db():
             import random
             new_code = f"PRJ-{random.randint(1000, 9999)}"
             cursor.execute("UPDATE projects SET invite_code = ? WHERE id = ?", (new_code, pid))
-    conn.commit()
-
-    # Seed Demo Project for student1 if no projects exist
-    cursor.execute("SELECT COUNT(*) FROM projects")
-    if cursor.fetchone()[0] == 0:
-        cursor.execute("SELECT id FROM users WHERE username = 'student1'")
-        s_row = cursor.fetchone()
-        cursor.execute("SELECT id FROM users WHERE username = 'faculty1'")
-        f_row = cursor.fetchone()
-        
-        if s_row and f_row:
-            s_id = s_row[0]
-            f_id = f_row[0]
-            demo_blueprint = {
-                "mentor_report": "### 🏆 1. Executive Evaluation & Score Potential\n- **Overall Feasibility Score:** 92 / 100\n- **Innovation Rating:** 88 / 100\n- **Verdict:** Approved for Academic Capstone. Strong alignment with generative AI enterprise systems.\n\n### 🎯 2. Approved Architecture & Core Milestones\n- Streamlit UI communicating with FastAPI backend.\n- LangChain / Groq RAG pipeline with ChromaDB vector store.\n- Dockerized deployment ready for cloud hosting.\n\n### ❓ 3. Viva Voce Q&A Preparation\n- **Q1:** What chunking strategy did you use and why?\n  *Answer:* Recursive character text splitter with chunk size of 500 and overlap 50 to maintain semantic coherence.\n- **Q2:** How do you mitigate hallucinations?\n  *Answer:* Strict RAG context constraints with prompt guardrails and source attribution.",
-                "idea": "### 1. Academic Suitability\nStrong capstone project showcasing NLP, Vector Search, and LLM Orchestration.\n\n### 2. Core Problem & Beneficiaries\nAutomates Tier-1 customer support queries with 24/7 responsiveness for e-commerce and SaaS platforms.\n\n### 3. Innovation & USP\nHybrid keyword-semantic retrieval with hallucination guardrails.\n\n### 4. Feasibility Scorecard\n- Feasibility: High\n- Difficulty: Intermediate\n- Innovation: High\n- Estimated Duration: 8 Weeks\n- Recommendation: Proceed with project",
-                "scope": "### 1. Primary Objectives\n- Automate 75%+ of repetitive customer queries.\n- Achieve sub-2s response latency using Groq.\n- Integrate source document citations.\n\n### 2. Top 5 Core Features\n1. Multi-turn context memory\n2. Semantic vector search over company knowledge base\n3. Source citation highlights\n4. Analytics dashboard for support agents\n5. Escalation trigger for human agent takeover",
-                "technology": "### 1. Frontend\nStreamlit for intuitive, fast academic UI prototyping.\n\n### 2. Backend\nFastAPI for asynchronous, high-throughput endpoints.\n\n### 3. AI / ML Framework\nGroq SDK with Qwen/Llama models & LangChain for orchestration.\n\n### 4. Database\nChromaDB for vector storage and SQLite for user sessions.\n\n### 5. Deployment\nDocker containerization on Render / Hugging Face Spaces.",
-                "planning": "### 📅 Phase 1: Problem Identification & SRS (Week 1)\n### 📅 Phase 2: Knowledge Base Ingestion & Chunking (Week 2)\n### 📅 Phase 3: Vector Embeddings & ChromaDB Setup (Week 3)\n### 📅 Phase 4: LangChain & Groq API Integration (Week 4)\n### 📅 Phase 5: Streamlit Frontend & Multi-turn Chat (Week 5)\n### 📅 Phase 6: System Evaluation & Retrieval Benchmarking (Week 6)\n### 📅 Phase 7: Docker Containerization & Deployment (Week 7)\n### 📅 Phase 8: Final Thesis, PPT & Viva Defense (Week 8)",
-                "risks": "### ⚠️ Risk 1: Dataset Quality\n- Mitigation: Curated e-commerce FAQ dataset from Kaggle + synthetic queries.\n### ⚠️ Risk 2: API Rate Limits\n- Mitigation: Groq high-speed free tier with local token caching.\n### ⚠️ Risk 3: Hallucination\n- Mitigation: Strict prompt boundaries: 'Answer ONLY based on the context below.'",
-                "documentation": "### 1. Formal Abstract\nCustomer service efficiency directly impacts user satisfaction in modern e-commerce. This project presents an intelligent Retrieval-Augmented Generation (RAG) customer support conversational agent built using high-speed LLM inference and vector search. Results demonstrate a 78% query resolution rate with sub-1.5 second latency.\n\n### 4. System Architecture Diagram\n```mermaid\ngraph TD\n    Customer[Customer / Student] --> UI[Streamlit Chat UI]\n    UI --> API[FastAPI Controller]\n    API --> Retriever[Vector Retriever / ChromaDB]\n    API --> LLM[Groq AI Agent Pipeline]\n    LLM --> Response[Verified Answer with Citations]\n```"
-            }
-
-            cursor.execute("""
-                INSERT INTO projects (user_id, faculty_id, title, project_idea, blueprint_json, current_phase, progress_percent, status, faculty_feedback)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                s_id,
-                None,
-                "AI-Powered Customer Support Chatbot",
-                "I want to build an AI-powered customer support chatbot using Generative AI and vector search to answer customer queries automatically.",
-                json.dumps(demo_blueprint),
-                4,
-                48.0,
-                "Awaiting Mentor",
-                ""
-            ))
-            demo_pid = cursor.lastrowid
-
-            demo_code = '''import os
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
-from groq import Groq
-
-app = FastAPI(title="Customer Support Chatbot RAG")
-client = Groq(api_key=os.getenv("GROQ_API_KEY"))
-
-class QueryRequest(BaseModel):
-    user_query: str
-    session_id: str
-
-@app.post("/api/chat")
-async def chat_endpoint(req: QueryRequest):
-    if not req.user_query.strip():
-        raise HTTPException(status_code=400, detail="Query cannot be empty")
-    
-    # Retrieve top documents from vector store (ChromaDB mock)
-    retrieved_context = "Return policy: 30 days full refund on undamaged items."
-    
-    prompt = f"Context: {retrieved_context}\\nQuery: {req.user_query}\\nAnswer:"
-    response = client.chat.completions.create(
-        model="qwen/qwen3.8-27b",
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.3
-    )
-    return {"reply": response.choices[0].message.content, "source": "FAQ_Docs_v1"}
-'''
-
-            cursor.execute("""
-                INSERT INTO progress_logs (
-                    project_id, week_number, phase_name, tasks_completed,
-                    submitted_code, code_language, blockers, github_link,
-                    ai_feedback, code_audit, ai_score, faculty_status, faculty_comment
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                demo_pid,
-                3,
-                "Phase 3: System Architecture & UML Design",
-                "Designed FastAPI asynchronous endpoints and integrated Groq SDK with context injection.",
-                demo_code,
-                "python",
-                "Optimizing cold start latency for vector similarity search.",
-                "https://github.com/aarav-sharma/ai-support-chatbot",
-                "### Milestone Verification: PASSED\nFastAPI route handles query validation, injection, and error catching effectively.",
-                "### 🔍 AI Code Quality Audit (Score: 92/100)\n- **Modularity:** Clean separation with Pydantic request models.\n- **Error Handling:** 400 Bad Request exception implemented.\n- **Security:** Groq API key loaded from environment variable.\n- **Improvement Tip:** Add rate-limiting middleware and async database session management.",
-                92,
-                "Pending Faculty Review",
-                ""
-            ))
-
     conn.commit()
     conn.close()
 
