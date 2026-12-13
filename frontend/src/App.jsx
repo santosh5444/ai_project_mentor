@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Menu } from 'lucide-react';
-import { apiRequest, getStoredToken, setStoredToken } from './api';
+import { apiRequest, buildProjectNumberMap, getStoredToken, setStoredToken } from './api';
 import AuthPage from './components/AuthPage';
 import Sidebar, { FACULTY_NAV, STUDENT_NAV } from './components/Sidebar';
 import StudentOverviewPage from './pages/StudentOverviewPage';
@@ -142,6 +142,7 @@ export default function App() {
 
   const navItems = user.role === 'student' ? STUDENT_NAV : FACULTY_NAV;
   const currentNavLabel = navItems.find((item) => item.id === nav)?.label || 'Workspace';
+  const projectNumbers = buildProjectNumberMap(projects);
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
@@ -207,6 +208,7 @@ export default function App() {
               <StudentOverviewPage
                 key={activeProject?.id || 'none'}
                 project={activeProject}
+                projectNumber={projectNumbers[activeProject?.id] || 1}
                 logs={activeLogs}
                 user={user}
                 onProjectUpdated={refreshActiveProject}

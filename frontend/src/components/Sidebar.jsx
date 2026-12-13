@@ -9,6 +9,7 @@ import {
   GraduationCap,
   X,
 } from 'lucide-react';
+import { buildProjectNumberMap } from '../api';
 
 export const STUDENT_NAV = [
   { id: 'overview', label: 'Project Overview', icon: LayoutDashboard },
@@ -45,6 +46,7 @@ export default function Sidebar({
 }) {
   const isStudent = user.role === 'student';
   const navItems = isStudent ? STUDENT_NAV : FACULTY_NAV;
+  const projectNumbers = buildProjectNumberMap(projects);
 
   const content = (
     <div className="h-full flex flex-col justify-between p-4 bg-white">
@@ -100,7 +102,7 @@ export default function Sidebar({
                 >
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
-                      #{p.id} — {p.title}
+                      #{projectNumbers[p.id] || 1} — {p.title}
                     </option>
                   ))}
                 </select>

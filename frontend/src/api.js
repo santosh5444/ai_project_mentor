@@ -93,6 +93,15 @@ export function formatFacultyOption(f, studentCollege = '') {
   return `${f.full_name} — ${f.department || 'Engineering'} (${tag})`;
 }
 
+export function buildProjectNumberMap(projects = []) {
+  const sorted = [...projects].sort((a, b) => Number(a.id) - Number(b.id));
+  const map = {};
+  sorted.forEach((p, idx) => {
+    map[p.id] = idx + 1;
+  });
+  return map;
+}
+
 export const PHASES = [
   { number: 1, name: 'Phase 1: Problem Identification & Literature Survey' },
   { number: 2, name: 'Phase 2: Requirement Gathering & SRS Specification' },

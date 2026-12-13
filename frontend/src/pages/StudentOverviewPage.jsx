@@ -20,6 +20,7 @@ import StatusBadge from '../components/StatusBadge';
 
 export default function StudentOverviewPage({
   project,
+  projectNumber = 1,
   logs,
   user,
   onProjectUpdated,
@@ -156,7 +157,7 @@ export default function StudentOverviewPage({
           <div className="max-w-3xl space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 bg-white/10 border border-white/15 px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider text-slate-200">
-                Project #{project.id} • Registered {createdDate}
+                Project #{projectNumber} • Registered {createdDate}
               </span>
               {project.invite_code && (
                 <button

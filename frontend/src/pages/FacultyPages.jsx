@@ -11,7 +11,7 @@ import {
   Save,
   Search,
 } from 'lucide-react';
-import { PHASES, apiRequest, isSameCollege } from '../api';
+import { PHASES, apiRequest, buildProjectNumberMap, isSameCollege } from '../api';
 import StatusBadge from '../components/StatusBadge';
 
 function EvaluationStudio({ project, logs, onLogsUpdated, onProjectUpdated }) {
@@ -357,6 +357,7 @@ export function FacultyTeamsPage({ user }) {
   };
 
   const totalCount = projects.length;
+  const projectNumbers = buildProjectNumberMap(projects);
   const avgProg = totalCount
     ? Math.round(projects.reduce((s, p) => s + Number(p.progress_percent || 0), 0) / totalCount)
     : 0;
@@ -503,7 +504,7 @@ export function FacultyTeamsPage({ user }) {
                   <div>
                     <h3 className="text-base font-extrabold text-slate-900 flex flex-wrap items-center gap-2">
                       <span>
-                        #{p.id} — {p.title}
+                        #{projectNumbers[p.id] || 1} — {p.title}
                       </span>
                       {p.student_college && user.college && !isSameCollege(p.student_college, user.college) && (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
