@@ -204,7 +204,11 @@ class JoinCodeRequest(BaseModel):
 # =====================================================================
 @app.get("/api/health")
 def health_check():
-    return {"status": "ok", "engine": "FastAPI"}
+    return {
+        "status": "ok",
+        "engine": "FastAPI",
+        "storage": "postgresql" if database.is_postgres() else "sqlite",
+    }
 
 
 @app.get("/api/phases")
@@ -271,6 +275,10 @@ def get_project(project_id: int, user: Dict[str, Any] = Depends(get_current_user
 async def create_project(req: CreateProjectRequest, user: Dict[str, Any] = Depends(get_current_user)):
     if user["role"] != "student":
         raise HTTPException(status_code=403, detail="Only students can propose new projects")
+    if req.faculty_id is not None:
+        valid_fac_ids = {f["id"] for f in database.get_faculty_users()}
+        if req.faculty_id not in valid_fac_ids:
+            raise HTTPException(status_code=400, detail="Selected faculty advisor does not exist")
     try:
         blueprint = await run_in_threadpool(run_project_mentor_pipeline, req.project_idea.strip())
     except Exception as exc:
@@ -308,6 +316,9 @@ def update_team(project_id: int, req: UpdateTeamRequest, user: Dict[str, Any] = 
 @app.patch("/api/projects/{project_id}/faculty")
 def update_faculty(project_id: int, req: UpdateFacultyRequest, user: Dict[str, Any] = Depends(get_current_user)):
     authorize_project_access(project_id, user, require_owner=True)
+    valid_fac_ids = {f["id"] for f in database.get_faculty_users()}
+    if req.faculty_id not in valid_fac_ids:
+        raise HTTPException(status_code=400, detail="Selected faculty advisor does not exist")
     database.update_project_faculty(project_id, req.faculty_id)
     return {"ok": True, "faculty_id": req.faculty_id}
 
@@ -554,7 +565,9 @@ def faculty_evaluate(
 ):
     if user["role"] != "faculty":
         raise HTTPException(status_code=403, detail="Faculty access only")
-    authorize_project_access(project_id, user)
+    proj = authorize_project_access(project_id, user)
+    if proj.get("faculty_id") != user["id"]:
+        raise HTTPException(status_code=403, detail="Only the assigned faculty advisor can evaluate this project")
     database.update_faculty_evaluation(
         project_id=project_id,
         feedback=req.feedback,

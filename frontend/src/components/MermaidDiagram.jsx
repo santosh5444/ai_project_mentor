@@ -36,6 +36,7 @@ export default function MermaidDiagram({ documentationText = '' }) {
       mermaid.initialize({
         startOnLoad: false,
         theme: 'neutral',
+        securityLevel: 'strict',
         flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' },
       });
       mermaidInitialized = true;

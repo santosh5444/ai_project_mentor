@@ -1,7 +1,9 @@
 import sqlite3
 import hashlib
+import hmac
 import json
 import os
+import secrets
 from datetime import datetime
 from typing import Optional, Dict, Any, List
 
@@ -96,6 +98,10 @@ class PgCursorWrapper:
             return []
         return [PgRow(r) for r in rows]
 
+    @property
+    def rowcount(self):
+        return self.cursor.rowcount
+
     def __iter__(self):
         return iter(self.fetchall())
 
@@ -154,7 +160,7 @@ def get_connection(force_fresh: bool = False):
                     from psycopg2 import pool
                     _PG_POOL = pool.ThreadedConnectionPool(
                         1, 15, url,
-                        connect_timeout=10,
+                        connect_timeout=15,
                         keepalives=1,
                         keepalives_idle=30,
                         keepalives_interval=10,
@@ -190,7 +196,28 @@ def get_connection(force_fresh: bool = False):
         return conn
 
 def hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("ascii"), 120000).hex()
+    return f"pbkdf2_sha256$120000${salt}${dk}"
+
+
+def _legacy_sha256(password: str) -> str:
     return hashlib.sha256(password.encode("utf-8")).hexdigest()
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    if not stored_hash:
+        return False
+    if stored_hash.startswith("pbkdf2_sha256$"):
+        try:
+            _, iter_str, salt, expected_dk = stored_hash.split("$", 3)
+            dk = hashlib.pbkdf2_hmac(
+                "sha256", password.encode("utf-8"), salt.encode("ascii"), int(iter_str)
+            ).hex()
+            return hmac.compare_digest(dk, expected_dk)
+        except Exception:
+            return False
+    return hmac.compare_digest(_legacy_sha256(password), stored_hash)
 
 DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError,)
 if PSYCOPG2_AVAILABLE:
@@ -395,10 +422,10 @@ def init_db():
 
     # Remove any legacy seeded demo accounts and their sample data (never touch real user accounts)
     legacy_demo_pairs = [
-        ("student1", hash_password("student123")),
-        ("student2", hash_password("student123")),
-        ("faculty1", hash_password("faculty123")),
-        ("faculty2", hash_password("faculty123")),
+        ("student1", _legacy_sha256("student123")),
+        ("student2", _legacy_sha256("student123")),
+        ("faculty1", _legacy_sha256("faculty123")),
+        ("faculty2", _legacy_sha256("faculty123")),
     ]
     for demo_uname, demo_hash in legacy_demo_pairs:
         cursor.execute("SELECT id FROM users WHERE username = ? AND password_hash = ?", (demo_uname, demo_hash))
@@ -463,7 +490,7 @@ def register_user(username: str, password: str, role: str, full_name: str, email
 
         cursor.execute(
             "INSERT INTO users (username, password_hash, role, full_name, email, department, college) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (clean_uname, hash_password(password), role, full_name.strip(), clean_email, department.strip(), college.strip())
+            (clean_uname, hash_password(password.strip()), role, full_name.strip(), clean_email, department.strip(), college.strip())
         )
         conn.commit()
         return True, "Account created successfully! Switch to the 'Sign In' tab to log in."
@@ -473,11 +500,11 @@ def register_user(username: str, password: str, role: str, full_name: str, email
         conn.close()
 
 def authenticate_user(identifier: str, password: str) -> Optional[Dict[str, Any]]:
-    """Authenticates user by either username OR email address with automatic reconnection and fallback."""
+    """Authenticates user by username or email using salted PBKDF2-HMAC-SHA256 (with legacy SHA-256 auto-upgrade)."""
     if not identifier or not password:
         return None
     clean_id = identifier.strip().lower()
-    hashed_pwd = hash_password(password.strip())
+    raw_pwd = password.strip()
 
     for attempt in range(2):
         try:
@@ -485,18 +512,36 @@ def authenticate_user(identifier: str, password: str) -> Optional[Dict[str, Any]
             cursor = conn.cursor()
             cursor.execute(
                 """
-                SELECT id, username, role, full_name, email, department, college 
-                FROM users 
-                WHERE (LOWER(username) = ? OR LOWER(email) = ?) 
-                  AND password_hash = ?
+                SELECT id, username, role, full_name, email, department, college, password_hash
+                FROM users
+                WHERE LOWER(username) = ? OR LOWER(email) = ?
                 """,
-                (clean_id, clean_id, hashed_pwd)
+                (clean_id, clean_id)
             )
             row = cursor.fetchone()
+            if not row:
+                conn.close()
+                return None
+
+            user_dict = dict(row)
+            stored_hash = user_dict.pop("password_hash", "")
+            if not verify_password(raw_pwd, stored_hash):
+                conn.close()
+                return None
+
+            # Transparently upgrade legacy SHA-256 hashes to salted PBKDF2
+            if not stored_hash.startswith("pbkdf2_sha256$"):
+                try:
+                    cursor.execute(
+                        "UPDATE users SET password_hash = ? WHERE id = ?",
+                        (hash_password(raw_pwd), user_dict["id"])
+                    )
+                    conn.commit()
+                except Exception:
+                    pass
+
             conn.close()
-            if row:
-                return dict(row)
-            return None
+            return user_dict
         except Exception:
             if attempt == 0:
                 continue
@@ -506,17 +551,19 @@ def authenticate_user(identifier: str, password: str) -> Optional[Dict[str, Any]
                 fb_cur = fb_conn.cursor()
                 fb_cur.execute(
                     """
-                    SELECT id, username, role, full_name, email, department, college 
-                    FROM users 
-                    WHERE (LOWER(username) = ? OR LOWER(email) = ?) 
-                      AND password_hash = ?
+                    SELECT id, username, role, full_name, email, department, college, password_hash
+                    FROM users
+                    WHERE LOWER(username) = ? OR LOWER(email) = ?
                     """,
-                    (clean_id, clean_id, hashed_pwd)
+                    (clean_id, clean_id)
                 )
                 fb_row = fb_cur.fetchone()
                 fb_conn.close()
                 if fb_row:
-                    return dict(fb_row)
+                    fb_dict = dict(fb_row)
+                    stored_hash = fb_dict.pop("password_hash", "")
+                    if verify_password(raw_pwd, stored_hash):
+                        return fb_dict
             except Exception:
                 pass
             return None
