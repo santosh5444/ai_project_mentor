@@ -2,14 +2,15 @@ import streamlit as st
 import streamlit.components.v1 as components
 import json
 import re
-import importlib
+import pandas as pd
 from datetime import datetime
 
 import database
 from database import (
     authenticate_user, register_user, get_faculty_users,
     save_project, delete_project, update_project_faculty,
-    get_student_projects, get_student_project_list, get_all_projects_for_faculty, get_project_by_id,
+    get_student_projects, get_student_project_list, get_all_projects_for_faculty,
+    get_faculty_project_summaries, get_progress_logs_batch, get_project_by_id,
     update_project_progress, update_faculty_feedback,
     update_faculty_evaluation, update_project_team,
     add_progress_log, update_progress_log_faculty_review, get_progress_logs,
@@ -346,6 +347,48 @@ def format_date(val) -> str:
         return val.strftime("%Y-%m-%d")
     return str(val)[:10]
 
+@st.cache_data(ttl=60, show_spinner=False)
+def cached_student_project_list(user_id: int):
+    return get_student_project_list(user_id)
+
+@st.cache_data(ttl=60, show_spinner=False)
+def cached_project_by_id(project_id: int):
+    return get_project_by_id(project_id)
+
+@st.cache_data(ttl=60, show_spinner=False)
+def cached_progress_logs(project_id: int):
+    return get_progress_logs(project_id)
+
+@st.cache_data(ttl=60, show_spinner=False)
+def cached_chat_messages(project_id: int):
+    return get_chat_messages(project_id)
+
+@st.cache_data(ttl=120, show_spinner=False)
+def cached_faculty_users():
+    return get_faculty_users()
+
+@st.cache_data(ttl=60, show_spinner=False)
+def cached_faculty_projects(faculty_id=None):
+    return get_faculty_project_summaries(faculty_id)
+
+@st.cache_data(ttl=60, show_spinner=False)
+def cached_progress_logs_batch(project_ids: tuple):
+    return get_progress_logs_batch(list(project_ids))
+
+def get_active_project(curr_id: int):
+    proj = st.session_state.get("active_project_data")
+    if not proj or proj.get("id") != curr_id:
+        proj = cached_project_by_id(curr_id)
+        st.session_state["active_project_data"] = proj
+    return proj
+
+def clear_project_caches(include_list: bool = False):
+    cached_project_by_id.clear()
+    cached_faculty_projects.clear()
+    if include_list:
+        cached_student_project_list.clear()
+    st.session_state["active_project_data"] = None
+
 @st.cache_data(show_spinner=False)
 def get_cached_docx(project_id, project_title, student_name, blueprint, team_members, faculty_name, faculty_feedback, faculty_score, sign_off_date):
     buf = generate_docx_report(
@@ -481,10 +524,11 @@ def render_auth_screen():
 
         auth_tab1, auth_tab2 = st.tabs(["🔑 Sign In", "📝 Register New Account"])
         with auth_tab1:
-            st.markdown("<div style='padding-top: 6px;'></div>", unsafe_allow_html=True)
-            uname = st.text_input("Username or Email", key="auth_uname", placeholder="e.g. student1 or aarav@college.edu")
-            pwd = st.text_input("Password", type="password", key="auth_pwd", placeholder="••••••••")
-            if st.button("Sign In to Workspace", type="primary", use_container_width=True):
+            with st.form("signin_form"):
+                uname = st.text_input("Username or Email", key="auth_uname", placeholder="e.g. student1 or aarav@college.edu")
+                pwd = st.text_input("Password", type="password", key="auth_pwd", placeholder="••••••••")
+                submitted_signin = st.form_submit_button("Sign In to Workspace", type="primary", use_container_width=True)
+            if submitted_signin:
                 u = authenticate_user(uname, pwd)
                 if u:
                     st.session_state["user"] = u
@@ -493,28 +537,31 @@ def render_auth_screen():
                     st.error("Invalid username or password.")
 
         with auth_tab2:
-            st.markdown("<div style='padding-top: 6px;'></div>", unsafe_allow_html=True)
-            fname = st.text_input("Full Name", placeholder="e.g. Priya Patel")
-            r_uname = st.text_input("Choose Username", placeholder="e.g. priyap")
-            r_email = st.text_input("College Email", placeholder="e.g. priya@college.edu")
-            r_dept = st.selectbox("Department", [
-                "Computer Science & Engineering",
-                "Artificial Intelligence & Data Science",
-                "Information Technology",
-                "Software Systems"
-            ])
-            r_pwd = st.text_input("Password", type="password", placeholder="••••••••")
-            r_role = st.selectbox("Role", ["student", "faculty"], format_func=lambda x: "👨‍🎓 Student" if x == "student" else "👨‍🏫 Faculty / Mentor")
-
-            if st.button("Create Account & Access", type="primary", use_container_width=True):
+            with st.form("register_form"):
+                fname = st.text_input("Full Name", placeholder="e.g. Priya Patel")
+                r_uname = st.text_input("Choose Username", placeholder="e.g. priyap")
+                r_email = st.text_input("College Email", placeholder="e.g. priya@college.edu")
+                r_dept = st.selectbox("Department", [
+                    "Computer Science & Engineering",
+                    "Artificial Intelligence & Data Science",
+                    "Information Technology",
+                    "Software Systems"
+                ])
+                r_pwd = st.text_input("Password", type="password", placeholder="••••••••")
+                r_role = st.selectbox("Role", ["student", "faculty"], format_func=lambda x: "👨‍🎓 Student" if x == "student" else "👨‍🏫 Faculty / Mentor")
+                submitted_reg = st.form_submit_button("Create Account & Access", type="primary", use_container_width=True)
+            if submitted_reg:
                 if not fname or not r_uname or not r_pwd:
                     st.warning("Please fill in required fields.")
                 else:
-                    ok = register_user(r_uname, r_pwd, r_role, fname, r_email, r_dept)
+                    res = register_user(r_uname, r_pwd, r_role, fname, r_email, r_dept)
+                    ok, msg = res if isinstance(res, tuple) else (bool(res), "Account created successfully! Please switch to the Sign In tab.")
                     if ok:
-                        st.success("Account created successfully! Please switch to the Sign In tab.")
+                        if r_role == "faculty":
+                            cached_faculty_users.clear()
+                        st.success(msg)
                     else:
-                        st.error("Username already taken.")
+                        st.error(msg)
 
         # Trust / Capabilities Footer
         st.markdown("""
@@ -572,8 +619,8 @@ def render_sidebar():
         """, unsafe_allow_html=True)
 
         if user["role"] == "student":
-            # Global Project Switcher (Fast lightweight fetch)
-            projects = get_student_project_list(user["id"])
+            # Global Project Switcher (Cached lightweight fetch)
+            projects = cached_student_project_list(user["id"])
             if projects:
                 proj_map = {p["id"]: f"#{p['id']} - {p['title']}" for p in projects}
                 ids = list(proj_map.keys())
@@ -597,11 +644,8 @@ def render_sidebar():
                     st.session_state["active_project_data"] = None
                     st.rerun()
 
-                # Single shared query per render cycle
-                active_p = st.session_state.get("active_project_data")
-                if not active_p or active_p.get("id") != st.session_state["current_project_id"]:
-                    active_p = get_project_by_id(st.session_state["current_project_id"])
-                    st.session_state["active_project_data"] = active_p
+                # Single cached query per project selection
+                active_p = get_active_project(st.session_state["current_project_id"])
 
                 if active_p:
                     st.session_state["active_blueprint"] = active_p.get("blueprint")
@@ -628,6 +672,7 @@ def render_sidebar():
             if st.button("🚪 Sign Out", use_container_width=True):
                 st.session_state["user"] = None
                 st.session_state["current_project_id"] = None
+                st.session_state["active_project_data"] = None
                 st.session_state["active_blueprint"] = None
                 st.rerun()
             return nav_choice
@@ -659,10 +704,7 @@ def page_student_overview(user: dict):
         st.info("No project active. Please click **'➕ New Project Proposal'** in the sidebar to start your first project!")
         return
 
-    proj = st.session_state.get("active_project_data")
-    if not proj or proj.get("id") != curr_id:
-        proj = get_project_by_id(curr_id)
-        st.session_state["active_project_data"] = proj
+    proj = get_active_project(curr_id)
 
     if not proj:
         st.warning("Project not found.")
@@ -749,11 +791,12 @@ def page_student_overview(user: dict):
             new_team = st.text_input("Team Members & Roll Numbers:", value=curr_team, placeholder="e.g. Aarav Sharma (21CS045), Sneha Reddy (21CS052)")
             if st.form_submit_button("Save Team Members"):
                 update_project_team(proj["id"], new_team)
+                clear_project_caches(include_list=False)
                 st.success("Team roster updated! Will reflect on exported Word reports.")
                 st.rerun()
 
     # Weekly Performance & Milestone Velocity Chart
-    logs = get_progress_logs(proj["id"])
+    logs = cached_progress_logs(proj["id"])
     st.markdown("#### 📈 Milestone Performance Velocity")
     
     scores_by_week = {i: None for i in range(1, 9)}
@@ -774,7 +817,6 @@ def page_student_overview(user: dict):
             "Passing Benchmark": 75
         })
 
-    import pandas as pd
     v_df = pd.DataFrame(chart_rows).set_index("Milestone")
     st.line_chart(v_df[["Audit Score", "Passing Benchmark"]], color=["#1E3A8A", "#10B981"], height=230)
     st.caption("🔵 **Milestone Audit Score** &nbsp;|&nbsp; 🟢 **University Passing Benchmark (75 pts)**")
@@ -821,10 +863,7 @@ def page_student_blueprint(user: dict):
         st.info("Please select or create a project first.")
         return
 
-    proj = st.session_state.get("active_project_data")
-    if not proj or proj.get("id") != curr_id:
-        proj = get_project_by_id(curr_id)
-        st.session_state["active_project_data"] = proj
+    proj = get_active_project(curr_id)
 
     if not proj:
         st.warning("Project not found.")
@@ -930,7 +969,7 @@ def page_student_code_audit(user: dict):
         st.info("Please select or create a project first.")
         return
 
-    proj = get_project_by_id(curr_id)
+    proj = get_active_project(curr_id)
     if not proj:
         st.warning("Project not found.")
         return
@@ -1001,6 +1040,10 @@ def page_student_code_audit(user: dict):
                     new_percent = max(proj["progress_percent"], audit_res["percent"])
                     update_project_progress(proj["id"], new_percent, new_phase)
 
+                    cached_progress_logs.clear()
+                    cached_progress_logs_batch.clear()
+                    clear_project_caches(include_list=False)
+
                     st.session_state["latest_audit_view"] = audit_res
                     st.success(f"Audit Complete! Milestone Score: {audit_res['score']}/100. Progress updated to {new_percent}%.")
                     st.rerun()
@@ -1009,7 +1052,7 @@ def page_student_code_audit(user: dict):
         st.markdown("#### 🔍 AI Technical Audit & Scorecard")
         
         # Show latest audit result or most recent log
-        logs = get_progress_logs(proj["id"])
+        logs = cached_progress_logs(proj["id"])
         latest = st.session_state.get("latest_audit_view")
 
         if latest:
@@ -1093,7 +1136,7 @@ def page_student_chat(user: dict):
         st.info("Please select or create a project first.")
         return
 
-    proj = get_project_by_id(curr_id)
+    proj = get_active_project(curr_id)
     if not proj:
         st.warning("Project not found.")
         return
@@ -1126,7 +1169,7 @@ def page_student_chat(user: dict):
             quick_text = "What are the 3 most common reasons projects lose marks in the final university presentation?"
 
         # Chat History
-        history = get_chat_messages(curr_id)
+        history = cached_chat_messages(curr_id)
         for msg in history:
             with st.chat_message(msg["role"]):
                 st.markdown(msg["content"])
@@ -1145,6 +1188,7 @@ def page_student_chat(user: dict):
                     reply = conversational_mentor_agent(proj_context, history, user_input)
                     st.markdown(reply)
                     add_chat_message(curr_id, user["id"], "assistant", reply)
+            cached_chat_messages.clear()
 
     # TAB 2: MOCK VIVA VOCE DEFENSE SIMULATOR
     with tab_viva_sim:
@@ -1258,6 +1302,10 @@ def page_student_chat(user: dict):
                     st.markdown("---")
                     st.markdown(item["evaluation"])
 
+def _set_sample_idea(title: str, idea: str):
+    st.session_state["n_title"] = title
+    st.session_state["n_idea"] = idea
+
 # 5. New Project Proposal Wizard
 def page_student_new_project(user: dict):
     st.markdown("""
@@ -1272,31 +1320,54 @@ def page_student_new_project(user: dict):
     </div>
     """, unsafe_allow_html=True)
 
-    # Sample ideas
+    if "n_title" not in st.session_state:
+        st.session_state["n_title"] = ""
+    if "n_idea" not in st.session_state:
+        st.session_state["n_idea"] = ""
+
+    # Sample ideas (callback-based so state updates before widget render)
     st.markdown("##### 💡 Example Idea Starters:")
     ex1, ex2, ex3 = st.columns(3)
-    if ex1.button("🤖 AI Support Chatbot", use_container_width=True):
-        st.session_state["n_title"] = "AI-Powered Customer Support Chatbot"
-        st.session_state["n_idea"] = "I want to build an AI-powered customer support chatbot using Generative AI and vector search to answer customer queries automatically."
-    if ex2.button("👁️ Smart Face Attendance", use_container_width=True):
-        st.session_state["n_title"] = "Smart Face Attendance Management System"
-        st.session_state["n_idea"] = "An automated student attendance management system using Computer Vision, Face Recognition, and real-time logging with anti-spoofing."
-    if ex3.button("🛡️ Cyber Threat Intrusion", use_container_width=True):
-        st.session_state["n_title"] = "Cyber Threat & Intrusion Detection System"
-        st.session_state["n_idea"] = "A machine learning system for real-time network intrusion and anomalous cyber threat detection using packet classification."
+    ex1.button(
+        "🤖 AI Support Chatbot",
+        use_container_width=True,
+        on_click=_set_sample_idea,
+        args=(
+            "AI-Powered Customer Support Chatbot",
+            "I want to build an AI-powered customer support chatbot using Generative AI and vector search to answer customer queries automatically."
+        )
+    )
+    ex2.button(
+        "👁️ Smart Face Attendance",
+        use_container_width=True,
+        on_click=_set_sample_idea,
+        args=(
+            "Smart Face Attendance Management System",
+            "An automated student attendance management system using Computer Vision, Face Recognition, and real-time logging with anti-spoofing."
+        )
+    )
+    ex3.button(
+        "🛡️ Cyber Threat Intrusion",
+        use_container_width=True,
+        on_click=_set_sample_idea,
+        args=(
+            "Cyber Threat & Intrusion Detection System",
+            "A machine learning system for real-time network intrusion and anomalous cyber threat detection using packet classification."
+        )
+    )
 
     st.write("")
-    faculties = get_faculty_users()
+    faculties = cached_faculty_users()
     fac_map = {f["id"]: f"{f['full_name']} — {f.get('email', 'No email')} ({f.get('department', 'Engineering')})" for f in faculties}
 
     c_t1, c_t2 = st.columns([1.5, 1])
     with c_t1:
-        p_title = st.text_input("Project Title:", value=st.session_state.get("n_title", ""), placeholder="e.g. AI Customer Support Chatbot")
+        p_title = st.text_input("Project Title:", key="n_title", placeholder="e.g. AI Customer Support Chatbot")
         p_team = st.text_input("Team Members & Roll Numbers:", value=f"{user['full_name']} (Lead)", placeholder="e.g. Aarav Sharma (21CS045), Sneha Reddy (21CS052)")
     with c_t2:
         p_fac_id = st.selectbox("Assign Faculty Supervisor:", options=list(fac_map.keys()), format_func=lambda x: fac_map[x]) if fac_map else None
 
-    p_idea = st.text_area("Project Idea (2-3 lines):", value=st.session_state.get("n_idea", ""), placeholder="Describe what the system does, target users, and key tech...", height=110)
+    p_idea = st.text_area("Project Idea (2-3 lines):", key="n_idea", placeholder="Describe what the system does, target users, and key tech...", height=110)
 
     if st.button("🚀 Generate Blueprint via 6 Parallel AI Agents", type="primary", use_container_width=True):
         if not p_title.strip() or not p_idea.strip():
@@ -1313,6 +1384,7 @@ def page_student_new_project(user: dict):
                 with st.spinner("AI Specialist Agents analyzing in parallel via Groq..."):
                     blueprint = run_project_mentor_pipeline(p_idea.strip(), progress_callback=update_cb)
                     new_id = save_project(user["id"], p_title.strip(), p_idea.strip(), p_fac_id, blueprint, team_members=p_team)
+                    clear_project_caches(include_list=True)
                     st.session_state["current_project_id"] = new_id
                     st.session_state["active_blueprint"] = blueprint
                     st.session_state["active_title"] = p_title.strip()
@@ -1330,7 +1402,7 @@ def page_faculty_teams(user: dict):
     st.markdown("## 👨‍🏫 My Assigned Student Teams")
     st.caption(f"Supervisor: **{user['full_name']}** ({user.get('department', 'Engineering')})")
 
-    my_projs = get_all_projects_for_faculty(user["id"])
+    my_projs = cached_faculty_projects(user["id"])
     if not my_projs:
         st.info("No student teams currently assigned to you.")
         return
@@ -1369,6 +1441,9 @@ def page_faculty_teams(user: dict):
         st.info(f"No teams match filter: '{f_filter}'.")
         return
 
+    # Batch-fetch logs once instead of N+1 queries inside the card loop
+    logs_by_proj = cached_progress_logs_batch(tuple(p["id"] for p in filtered_projs))
+
     # Team cards
     for p in filtered_projs:
         sign_badge = "🎓 Signed Off" if p.get("sign_off_date") else get_status_badge(p["status"])
@@ -1392,7 +1467,7 @@ def page_faculty_teams(user: dict):
             t_col1, t_col2 = st.columns([1.2, 1])
             with t_col1:
                 st.markdown("##### 💻 Submitted Code & AI Technical Audits:")
-                logs = get_progress_logs(p["id"])
+                logs = logs_by_proj.get(p["id"], [])
                 if logs:
                     for l in reversed(logs):
                         st.markdown(f"**Week {l['week_number']}: {l['phase_name']}** — AI Score: `{l['ai_score']}/100`")
@@ -1440,12 +1515,13 @@ def page_faculty_teams(user: dict):
                             score_breakdown=score_dict,
                             grant_sign_off=grant_so
                         )
+                        clear_project_caches(include_list=False)
                         st.success(f"Official evaluation saved! Score: {calc_total}/100. Student notified.")
                         st.rerun()
 
 def page_faculty_all_projects(user: dict):
     st.markdown("## 🏛️ Department Capstone Registry")
-    all_p = get_all_projects_for_faculty()
+    all_p = cached_faculty_projects()
     if all_p:
         for ap in all_p:
             st.markdown(f"""

@@ -68,8 +68,10 @@ class PgCursorWrapper:
             try:
                 fresh_conn_wrapper = get_connection(force_fresh=True)
                 if isinstance(fresh_conn_wrapper, PgConnectionWrapper):
+                    if self.conn_wrapper:
+                        self.conn_wrapper.conn = fresh_conn_wrapper.conn
+                        self.conn_wrapper.pool = fresh_conn_wrapper.pool
                     self.cursor = fresh_conn_wrapper.conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-                    self.conn_wrapper = fresh_conn_wrapper
                     _do_execute(self.cursor)
                     return self
             except Exception:
@@ -154,16 +156,7 @@ def get_connection(force_fresh: bool = False):
                     )
                 
                 real_conn = _PG_POOL.getconn()
-                is_alive = False
-                try:
-                    if real_conn.closed == 0:
-                        with real_conn.cursor() as test_cur:
-                            test_cur.execute("SELECT 1;")
-                        is_alive = True
-                except Exception:
-                    is_alive = False
-
-                if not is_alive:
+                if real_conn.closed != 0:
                     try:
                         _PG_POOL.putconn(real_conn, close=True)
                     except Exception:
@@ -724,6 +717,58 @@ def get_student_project_list(user_id: int) -> List[Dict[str, Any]]:
     rows = cursor.fetchall()
     conn.close()
     return [{"id": r["id"], "title": r["title"]} for r in rows]
+
+def get_faculty_project_summaries(faculty_id: Optional[int] = None) -> List[Dict[str, Any]]:
+    """Lightweight faculty project list that omits heavy blueprint_json blobs."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    base_cols = """
+        p.id, p.user_id, p.faculty_id, p.title, p.project_idea, p.current_phase,
+        p.progress_percent, p.status, p.faculty_feedback, p.supervisor_action_items,
+        p.team_members, p.faculty_score, p.faculty_score_breakdown, p.sign_off_date,
+        p.invite_code, p.created_at, p.updated_at,
+        u.full_name as student_name, u.email as student_email, u.department as student_dept, u.college as student_college,
+        f.full_name as faculty_name, f.college as faculty_college
+    """
+    if faculty_id:
+        cursor.execute(f"""
+            SELECT {base_cols}
+            FROM projects p 
+            JOIN users u ON p.user_id = u.id 
+            LEFT JOIN users f ON p.faculty_id = f.id
+            WHERE p.faculty_id = ?
+            ORDER BY p.updated_at DESC
+        """, (faculty_id,))
+    else:
+        cursor.execute(f"""
+            SELECT {base_cols}
+            FROM projects p 
+            JOIN users u ON p.user_id = u.id 
+            LEFT JOIN users f ON p.faculty_id = f.id
+            ORDER BY p.updated_at DESC
+        """)
+    rows = cursor.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+def get_progress_logs_batch(project_ids: List[int]) -> Dict[int, List[Dict[str, Any]]]:
+    """Fetches progress logs for multiple projects in a single query to avoid N+1 round-trips."""
+    if not project_ids:
+        return {}
+    conn = get_connection()
+    cursor = conn.cursor()
+    placeholders = ", ".join(["?"] * len(project_ids))
+    cursor.execute(
+        f"SELECT * FROM progress_logs WHERE project_id IN ({placeholders}) ORDER BY week_number ASC, created_at ASC",
+        tuple(project_ids)
+    )
+    rows = cursor.fetchall()
+    conn.close()
+    grouped: Dict[int, List[Dict[str, Any]]] = {pid: [] for pid in project_ids}
+    for r in rows:
+        item = dict(r)
+        grouped.setdefault(item["project_id"], []).append(item)
+    return grouped
 
 def get_all_projects_for_faculty(faculty_id: Optional[int] = None) -> List[Dict[str, Any]]:
     conn = get_connection()
