@@ -13,7 +13,6 @@ import { FacultyTeamsPage, FacultyRegistryPage } from './pages/FacultyPages';
 export default function App() {
   const [user, setUser] = useState(null);
   const [booting, setBooting] = useState(true);
-  const [apiStatus, setApiStatus] = useState('checking'); // 'checking' | 'waking' | 'ready'
 
   const [projects, setProjects] = useState([]);
   const [currentProjectId, setCurrentProjectId] = useState(null);
@@ -22,38 +21,22 @@ export default function App() {
   const [loadingProject, setLoadingProject] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Pre-warm backend & restore session
+  // Silent backend pre-warm & session restore
   useEffect(() => {
-    let slowTimer = setTimeout(() => {
-      setApiStatus((s) => (s === 'checking' ? 'waking' : s));
-    }, 2200);
-
     const tok = getStoredToken();
     if (!tok) {
-      apiRequest('/api/health')
-        .then(() => setApiStatus('ready'))
-        .catch(() => setApiStatus('waking'))
-        .finally(() => clearTimeout(slowTimer));
+      apiRequest('/api/health').catch(() => {});
       setBooting(false);
-      return () => clearTimeout(slowTimer);
+      return;
     }
 
     apiRequest('/api/auth/me')
       .then((data) => {
-        setApiStatus('ready');
         setUser(data.user);
         setNav(data.user.role === 'student' ? 'overview' : 'teams');
       })
-      .catch(() => {
-        setStoredToken('');
-        setApiStatus('ready');
-      })
-      .finally(() => {
-        clearTimeout(slowTimer);
-        setBooting(false);
-      });
-
-    return () => clearTimeout(slowTimer);
+      .catch(() => setStoredToken(''))
+      .finally(() => setBooting(false));
   }, []);
 
   // Load student project list once signed in
@@ -124,7 +107,6 @@ export default function App() {
 
   const handleAuthSuccess = (token, authedUser) => {
     setStoredToken(token);
-    setApiStatus('ready');
     setProjectCache({});
     setProjects([]);
     setCurrentProjectId(null);
@@ -151,7 +133,7 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthPage onAuthSuccess={handleAuthSuccess} apiStatus={apiStatus} />;
+    return <AuthPage onAuthSuccess={handleAuthSuccess} />;
   }
 
   const activeEntry = currentProjectId ? projectCache[currentProjectId] : null;

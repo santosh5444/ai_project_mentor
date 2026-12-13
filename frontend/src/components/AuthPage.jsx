@@ -7,7 +7,6 @@ import {
   Lock,
   UserPlus,
   CheckCircle2,
-  ShieldCheck,
 } from 'lucide-react';
 import { apiRequest } from '../api';
 
@@ -19,7 +18,7 @@ const DEPARTMENTS = [
   'Software Systems',
 ];
 
-export default function AuthPage({ onAuthSuccess, apiStatus = 'checking' }) {
+export default function AuthPage({ onAuthSuccess }) {
   const [tab, setTab] = useState('signin');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -93,32 +92,8 @@ export default function AuthPage({ onAuthSuccess, apiStatus = 'checking' }) {
             <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shadow-xs">
               <GraduationCap className="w-4 h-4" />
             </div>
-            <div>
-              <span className="text-sm font-extrabold tracking-tight text-slate-900">
-                Academic Project Mentor
-              </span>
-              <span className="hidden sm:inline-block text-xs text-slate-400 ml-2 pl-2 border-l border-slate-200">
-                Capstone &amp; Research Management Platform
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                apiStatus === 'ready'
-                  ? 'bg-emerald-500'
-                  : apiStatus === 'waking'
-                  ? 'bg-amber-500 animate-pulse'
-                  : 'bg-slate-300'
-              }`}
-            />
-            <span>
-              {apiStatus === 'ready'
-                ? 'Server Ready'
-                : apiStatus === 'waking'
-                ? 'Waking Server...'
-                : 'Connecting...'}
+            <span className="text-sm font-extrabold tracking-tight text-slate-900">
+              AI Academic Project Mentor
             </span>
           </div>
         </div>
@@ -129,11 +104,6 @@ export default function AuthPage({ onAuthSuccess, apiStatus = 'checking' }) {
         <div className="max-w-6xl w-full mx-auto grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           {/* Left Editorial Product Overview */}
           <div className="lg:col-span-6 space-y-6">
-            <div className="inline-flex items-center gap-1.5 bg-slate-900 text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              University Capstone Platform
-            </div>
-
             <div className="space-y-3">
               <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
                 Structured project planning, technical audits, and faculty mentorship in one workspace.
