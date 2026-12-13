@@ -279,10 +279,12 @@ def init_db():
             faculty_score_breakdown TEXT DEFAULT '',
             sign_off_date VARCHAR(50) DEFAULT NULL,
             invite_code VARCHAR(20),
+            checklist_json TEXT DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
         """)
+        cursor.execute("ALTER TABLE projects ADD COLUMN IF NOT EXISTS checklist_json TEXT DEFAULT ''")
 
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS progress_logs (
@@ -350,6 +352,7 @@ def init_db():
             faculty_score_breakdown TEXT DEFAULT '',
             sign_off_date TEXT DEFAULT NULL,
             invite_code TEXT,
+            checklist_json TEXT DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY(user_id) REFERENCES users(id),
@@ -410,6 +413,8 @@ def init_db():
             cursor.execute("ALTER TABLE projects ADD COLUMN sign_off_date TEXT DEFAULT NULL")
         if "invite_code" not in proj_cols:
             cursor.execute("ALTER TABLE projects ADD COLUMN invite_code TEXT")
+        if "checklist_json" not in proj_cols:
+            cursor.execute("ALTER TABLE projects ADD COLUMN checklist_json TEXT DEFAULT ''")
 
         cursor.execute("PRAGMA table_info(progress_logs)")
         log_cols = [r[1] for r in cursor.fetchall()]
@@ -635,6 +640,7 @@ def get_project_by_invite_code(invite_code: str) -> Optional[Dict[str, Any]]:
             p["blueprint"] = json.loads(p["blueprint_json"])
         except Exception:
             p["blueprint"] = {}
+        p["checklist"] = parse_checklist(p.pop("checklist_json", ""))
         return p
     return None
 
@@ -711,6 +717,45 @@ def get_student_project_list(user_id: int) -> List[Dict[str, Any]]:
     conn.close()
     return [{"id": r["id"], "title": r["title"]} for r in rows]
 
+DEFAULT_CHECKLIST_ITEMS = [
+    {"id": 1, "title": "Problem Identification & Literature Survey", "parent_id": None},
+    {"id": 2, "title": "Requirement Gathering & SRS Specification", "parent_id": None},
+    {"id": 3, "title": "System Architecture & UML Design", "parent_id": None},
+    {"id": 4, "title": "Core Backend & AI/ML Pipeline Setup", "parent_id": None},
+    {"id": 5, "title": "Frontend Integration & UI Development", "parent_id": None},
+    {"id": 6, "title": "System Testing & Performance Validation", "parent_id": None},
+    {"id": 7, "title": "Deployment & Containerization", "parent_id": None},
+    {"id": 8, "title": "Project Documentation, PPT & Viva Voce Prep", "parent_id": None},
+]
+
+def parse_checklist(raw_json: Optional[str]) -> List[Dict[str, Any]]:
+    """Parses project checklist JSON or falls back to the default 8 phases."""
+    if raw_json:
+        try:
+            parsed = json.loads(raw_json)
+            if isinstance(parsed, list) and len(parsed) > 0:
+                clean: List[Dict[str, Any]] = []
+                seen = set()
+                for item in parsed:
+                    if not isinstance(item, dict):
+                        continue
+                    try:
+                        item_id = int(item.get("id"))
+                    except (TypeError, ValueError):
+                        continue
+                    title = str(item.get("title") or "").strip()
+                    if item_id < 1 or not title or item_id in seen:
+                        continue
+                    seen.add(item_id)
+                    parent_raw = item.get("parent_id")
+                    parent_id = int(parent_raw) if isinstance(parent_raw, (int, float, str)) and str(parent_raw).isdigit() else None
+                    clean.append({"id": item_id, "title": title, "parent_id": parent_id})
+                if clean:
+                    return clean
+        except Exception:
+            pass
+    return [dict(item) for item in DEFAULT_CHECKLIST_ITEMS]
+
 def get_faculty_project_summaries(faculty_id: Optional[int] = None) -> List[Dict[str, Any]]:
     """Lightweight faculty project list that omits heavy blueprint_json blobs."""
     conn = get_connection()
@@ -719,7 +764,7 @@ def get_faculty_project_summaries(faculty_id: Optional[int] = None) -> List[Dict
         p.id, p.user_id, p.faculty_id, p.title, p.project_idea, p.current_phase,
         p.progress_percent, p.status, p.faculty_feedback, p.supervisor_action_items,
         p.team_members, p.faculty_score, p.faculty_score_breakdown, p.sign_off_date,
-        p.invite_code, p.created_at, p.updated_at,
+        p.invite_code, p.checklist_json, p.created_at, p.updated_at,
         u.full_name as student_name, u.department as student_dept, u.college as student_college,
         f.full_name as faculty_name, f.college as faculty_college
     """
@@ -742,7 +787,12 @@ def get_faculty_project_summaries(faculty_id: Optional[int] = None) -> List[Dict
         """)
     rows = cursor.fetchall()
     conn.close()
-    return [dict(r) for r in rows]
+    out = []
+    for r in rows:
+        p = dict(r)
+        p["checklist"] = parse_checklist(p.pop("checklist_json", ""))
+        out.append(p)
+    return out
 
 def get_progress_logs_batch(project_ids: List[int]) -> Dict[int, List[Dict[str, Any]]]:
     """Fetches progress logs for multiple projects in a single query to avoid N+1 round-trips."""
@@ -816,6 +866,7 @@ def get_project_by_id(project_id: int) -> Optional[Dict[str, Any]]:
             p["blueprint"] = json.loads(p["blueprint_json"])
         except Exception:
             p["blueprint"] = {}
+        p["checklist"] = parse_checklist(p.pop("checklist_json", ""))
         return p
     return None
 
@@ -920,6 +971,70 @@ def update_progress_log_faculty_review(log_id: int, faculty_status: str, faculty
     conn.commit()
     conn.close()
 
+def _recompute_project_progress(cursor, project_id: int, checklist: List[Dict[str, Any]]) -> tuple:
+    valid_ids = {item["id"] for item in checklist}
+    cursor.execute("SELECT DISTINCT week_number FROM progress_logs WHERE project_id = ?", (project_id,))
+    done_nums = {int(r["week_number"]) for r in cursor.fetchall()} & valid_ids
+    total = len(checklist)
+    progress_percent = round((len(done_nums) / float(total)) * 100.0, 1) if total > 0 else 0.0
+    next_item = next((item["id"] for item in checklist if item["id"] not in done_nums), checklist[-1]["id"] if checklist else 1)
+    current_phase = max(1, min(8, int(next_item))) if next_item else 1
+    cursor.execute(
+        """
+        UPDATE projects
+        SET progress_percent = ?, current_phase = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+        """,
+        (progress_percent, current_phase, project_id),
+    )
+    return progress_percent, current_phase
+
+def save_project_checklist(project_id: int, items: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Saves an edited or customized checklist (top-level items + sub-tasks) and recalculates progress."""
+    clean_items: List[Dict[str, Any]] = []
+    seen = set()
+    for raw in items:
+        item_id = int(raw["id"])
+        title = str(raw["title"]).strip()
+        if item_id < 1 or not title or item_id in seen:
+            continue
+        seen.add(item_id)
+        parent_id = raw.get("parent_id")
+        clean_parent = int(parent_id) if parent_id is not None and int(parent_id) in seen else None
+        clean_items.append({"id": item_id, "title": title, "parent_id": clean_parent})
+
+    if not clean_items:
+        clean_items = [dict(x) for x in DEFAULT_CHECKLIST_ITEMS]
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    valid_ids = {item["id"] for item in clean_items}
+
+    # Remove ticks for deleted items and sync renamed titles on existing ticks
+    cursor.execute("SELECT id, week_number FROM progress_logs WHERE project_id = ?", (project_id,))
+    existing_logs = cursor.fetchall()
+    title_by_id = {item["id"]: item["title"] for item in clean_items}
+    for row in existing_logs:
+        wn = int(row["week_number"])
+        if wn not in valid_ids:
+            cursor.execute("DELETE FROM progress_logs WHERE id = ?", (row["id"],))
+        else:
+            cursor.execute("UPDATE progress_logs SET phase_name = ? WHERE id = ?", (title_by_id[wn], row["id"]))
+
+    cursor.execute(
+        "UPDATE projects SET checklist_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        (json.dumps(clean_items), project_id),
+    )
+    progress_percent, current_phase = _recompute_project_progress(cursor, project_id, clean_items)
+    conn.commit()
+    conn.close()
+    return {
+        "checklist": clean_items,
+        "current_phase": current_phase,
+        "progress_percent": progress_percent,
+        "logs": get_progress_logs(project_id),
+    }
+
 def toggle_milestone_phase(
     project_id: int,
     phase_number: int,
@@ -928,10 +1043,16 @@ def toggle_milestone_phase(
     note: str = "",
     github_link: str = "",
 ) -> Dict[str, Any]:
-    """Toggles a student's milestone checklist item (1..8) and updates project completion %."""
+    """Toggles any checklist item or sub-task and updates project completion %."""
     conn = get_connection()
     cursor = conn.cursor()
-    clean_note = note.strip() or f"Completed {phase_name}"
+    cursor.execute("SELECT checklist_json FROM projects WHERE id = ?", (project_id,))
+    proj_row = cursor.fetchone()
+    checklist = parse_checklist(proj_row["checklist_json"] if proj_row else "")
+
+    matched_title = next((item["title"] for item in checklist if item["id"] == phase_number), phase_name)
+    final_name = phase_name.strip() or matched_title
+    clean_note = note.strip() or f"Completed {final_name}"
     clean_link = github_link.strip()
 
     if completed:
@@ -949,7 +1070,7 @@ def toggle_milestone_phase(
                 SET phase_name = ?, tasks_completed = ?, github_link = ?, faculty_status = ?
                 WHERE project_id = ? AND week_number = ?
                 """,
-                (phase_name, clean_note, clean_link, next_status, project_id, phase_number),
+                (final_name, clean_note, clean_link, next_status, project_id, phase_number),
             )
         else:
             cursor.execute(
@@ -961,7 +1082,7 @@ def toggle_milestone_phase(
                 )
                 VALUES (?, ?, ?, ?, '', 'checklist', '', ?, '', '', 100, 'Pending Verification')
                 """,
-                (project_id, phase_number, phase_name, clean_note, clean_link),
+                (project_id, phase_number, final_name, clean_note, clean_link),
             )
     else:
         cursor.execute(
@@ -969,22 +1090,7 @@ def toggle_milestone_phase(
             (project_id, phase_number),
         )
 
-    cursor.execute(
-        "SELECT DISTINCT week_number FROM progress_logs WHERE project_id = ? AND week_number BETWEEN 1 AND 8",
-        (project_id,),
-    )
-    done_nums = {int(r["week_number"]) for r in cursor.fetchall()}
-    progress_percent = round((len(done_nums) / 8.0) * 100.0, 1)
-    current_phase = next((n for n in range(1, 9) if n not in done_nums), 8)
-
-    cursor.execute(
-        """
-        UPDATE projects
-        SET progress_percent = ?, current_phase = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-        """,
-        (progress_percent, current_phase, project_id),
-    )
+    progress_percent, current_phase = _recompute_project_progress(cursor, project_id, checklist)
     conn.commit()
     conn.close()
 

@@ -222,7 +222,7 @@ export default function App() {
                 key={activeProject?.id || 'none'}
                 project={activeProject}
                 logs={activeLogs}
-                onAuditSaved={(newLogs, newPhase, newPercent) => {
+                onAuditSaved={(newLogs, newPhase, newPercent, newChecklist = null) => {
                   setProjectCache((prev) => {
                     const entry = prev[currentProjectId];
                     if (!entry) return prev;
@@ -233,6 +233,7 @@ export default function App() {
                           ...entry.project,
                           current_phase: newPhase,
                           progress_percent: newPercent,
+                          ...(newChecklist ? { checklist: newChecklist } : {}),
                         },
                         logs: newLogs,
                       },

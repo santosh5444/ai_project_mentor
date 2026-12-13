@@ -15,7 +15,7 @@ import {
   UserCheck,
   PlusCircle,
 } from 'lucide-react';
-import { PHASES, apiRequest, formatFacultyOption, isSameCollege, sortFacultyByCollege } from '../api';
+import { apiRequest, formatFacultyOption, getChecklistItems, isSameCollege, sortFacultyByCollege } from '../api';
 import StatusBadge from '../components/StatusBadge';
 
 export default function StudentOverviewPage({
@@ -68,20 +68,22 @@ export default function StudentOverviewPage({
   const createdDate = project.created_at ? String(project.created_at).slice(0, 10) : '';
   const pct = Math.round(Number(project.progress_percent || 0));
 
+  const checklist = getChecklistItems(project);
+  const totalChecklist = checklist.length;
   const logByPhase = {};
   (logs || []).forEach((l) => {
     logByPhase[Number(l.week_number)] = l;
   });
-  const tickedCount = PHASES.filter((p) => Boolean(logByPhase[p.number])).length;
-  const verifiedCount = PHASES.filter(
-    (p) => (logByPhase[p.number]?.faculty_status || '').toLowerCase() === 'verified'
+  const tickedCount = checklist.filter((item) => Boolean(logByPhase[item.id])).length;
+  const verifiedCount = checklist.filter(
+    (item) => (logByPhase[item.id]?.faculty_status || '').toLowerCase() === 'verified'
   ).length;
-  const pendingVerifyCount = PHASES.filter((p) => {
-    const st = (logByPhase[p.number]?.faculty_status || '').toLowerCase();
-    return Boolean(logByPhase[p.number]) && st !== 'verified' && !st.includes('revision');
+  const pendingVerifyCount = checklist.filter((item) => {
+    const st = (logByPhase[item.id]?.faculty_status || '').toLowerCase();
+    return Boolean(logByPhase[item.id]) && st !== 'verified' && !st.includes('revision');
   }).length;
-  const revisionCount = PHASES.filter((p) =>
-    (logByPhase[p.number]?.faculty_status || '').toLowerCase().includes('revision')
+  const revisionCount = checklist.filter((item) =>
+    (logByPhase[item.id]?.faculty_status || '').toLowerCase().includes('revision')
   ).length;
 
   const copyInviteCode = async () => {
@@ -237,7 +239,7 @@ export default function StudentOverviewPage({
           </div>
           <div className="text-2xl font-extrabold text-slate-900 tabular-nums">{pct}%</div>
           <div className="text-xs text-emerald-600 font-semibold mt-0.5">
-            {verifiedCount}/8 verified • {tickedCount}/8 ticked
+            {verifiedCount}/{totalChecklist} verified • {tickedCount}/{totalChecklist} ticked
           </div>
         </div>
 
@@ -365,14 +367,14 @@ export default function StudentOverviewPage({
               Mentor Verification
             </div>
             <div className="text-3xl font-extrabold text-slate-900 tabular-nums mt-1">
-              {verifiedCount} <span className="text-base font-semibold text-slate-500">/ 8 Verified</span>
+              {verifiedCount} <span className="text-base font-semibold text-slate-500">/ {totalChecklist} Verified</span>
             </div>
           </div>
 
           <div className="space-y-2 mt-4 pt-3 border-t border-slate-200/80 text-xs">
             <div className="flex justify-between font-semibold text-slate-700">
               <span>Ticked by Student</span>
-              <span className="tabular-nums">{tickedCount} / 8</span>
+              <span className="tabular-nums">{tickedCount} / {totalChecklist}</span>
             </div>
             <div className="flex justify-between font-semibold text-amber-700">
               <span>Pending Verification</span>
@@ -431,15 +433,14 @@ export default function StudentOverviewPage({
         )}
       </div>
 
-      {/* 8-Phase Roadmap */}
+      {/* Execution Roadmap */}
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">
-          8-Phase Execution &amp; Verification Status
+          Checklist Execution &amp; Verification Status
         </h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {PHASES.map(({ number, name }) => {
-            const cleanName = name.split(': ').slice(1).join(': ');
-            const log = logByPhase[number];
+          {checklist.map((item, idx) => {
+            const log = logByPhase[item.id];
             const st = (log?.faculty_status || '').toLowerCase();
             const isVerified = Boolean(log) && st === 'verified';
             const isRevision = Boolean(log) && st.includes('revision');
@@ -447,7 +448,7 @@ export default function StudentOverviewPage({
 
             return (
               <div
-                key={number}
+                key={item.id}
                 className={`rounded-xl p-3.5 border transition ${
                   isVerified
                     ? 'bg-emerald-50/60 border-emerald-200'
@@ -470,7 +471,7 @@ export default function StudentOverviewPage({
                         : 'bg-slate-200 text-slate-600'
                     }`}
                   >
-                    PHASE {number}
+                    {item.parent_id ? 'SUB-TASK' : `STEP ${idx + 1}`}
                   </span>
                   {isVerified ? (
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
@@ -490,7 +491,7 @@ export default function StudentOverviewPage({
                     </span>
                   )}
                 </div>
-                <div className="text-xs font-semibold text-slate-800 leading-snug">{cleanName}</div>
+                <div className="text-xs font-semibold text-slate-800 leading-snug">{item.title}</div>
               </div>
             );
           })}

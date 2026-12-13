@@ -5,13 +5,14 @@ import {
   ChevronRight,
   Circle,
   Clock,
+  CornerDownRight,
   KeyRound,
   Link2,
   RotateCcw,
   Save,
   Search,
 } from 'lucide-react';
-import { PHASES, apiRequest, buildProjectNumberMap, isSameCollege } from '../api';
+import { apiRequest, buildProjectNumberMap, getChecklistItems, isSameCollege } from '../api';
 import StatusBadge from '../components/StatusBadge';
 
 function EvaluationStudio({ project, logs, onLogsUpdated, onProjectUpdated }) {
@@ -125,101 +126,115 @@ function EvaluationStudio({ project, logs, onLogsUpdated, onProjectUpdated }) {
           </h4>
 
           <div className="space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
-            {PHASES.map((phase) => {
-              const log = logByPhase[phase.number];
-              const isTicked = Boolean(log);
-              const fStatus = log?.faculty_status || 'Pending Verification';
-              const isVerified = isTicked && fStatus.toLowerCase() === 'verified';
-              const isRevision = isTicked && fStatus.toLowerCase().includes('revision');
-              const cleanTitle = phase.name.split(': ').slice(1).join(': ');
+            {(() => {
+              const checklist = getChecklistItems(project);
+              const topItems = checklist.filter((i) => !i.parent_id);
+              return checklist.map((item) => {
+                const isSub = Boolean(item.parent_id);
+                const log = logByPhase[item.id];
+                const isTicked = Boolean(log);
+                const fStatus = log?.faculty_status || 'Pending Verification';
+                const isVerified = isTicked && fStatus.toLowerCase() === 'verified';
+                const isRevision = isTicked && fStatus.toLowerCase().includes('revision');
+                const topIdx = !isSub ? topItems.findIndex((t) => t.id === item.id) + 1 : null;
 
-              return (
-                <div
-                  key={phase.number}
-                  className={`rounded-xl border p-3.5 space-y-2 transition ${
-                    isVerified
-                      ? 'bg-emerald-50/50 border-emerald-200'
-                      : isRevision
-                      ? 'bg-red-50/50 border-red-200'
-                      : isTicked
-                      ? 'bg-amber-50/40 border-amber-200'
-                      : 'bg-slate-50 border-slate-200 opacity-70'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      {isVerified ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      ) : isTicked ? (
-                        <Clock className="w-4 h-4 text-amber-600 shrink-0" />
-                      ) : (
-                        <Circle className="w-4 h-4 text-slate-400 shrink-0" />
-                      )}
-                      <span className="text-xs font-bold text-slate-900 truncate">
-                        Phase {phase.number}: {cleanTitle}
-                      </span>
+                return (
+                  <div
+                    key={item.id}
+                    className={`rounded-xl border p-3.5 space-y-2 transition ${
+                      isSub ? 'ml-4 sm:ml-6 border-l-4 border-l-slate-300' : ''
+                    } ${
+                      isVerified
+                        ? 'bg-emerald-50/50 border-emerald-200'
+                        : isRevision
+                        ? 'bg-red-50/50 border-red-200'
+                        : isTicked
+                        ? 'bg-amber-50/40 border-amber-200'
+                        : 'bg-slate-50 border-slate-200 opacity-70'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {isVerified ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        ) : isTicked ? (
+                          <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                        ) : (
+                          <Circle className="w-4 h-4 text-slate-400 shrink-0" />
+                        )}
+                        <span className="text-xs font-bold text-slate-900 truncate inline-flex items-center gap-1.5">
+                          {isSub ? (
+                            <span className="text-[10px] font-bold uppercase text-slate-400 inline-flex items-center gap-0.5">
+                              <CornerDownRight className="w-3 h-3" /> Sub-task:
+                            </span>
+                          ) : (
+                            <span className="text-slate-500">Step {topIdx}:</span>
+                          )}
+                          {item.title}
+                        </span>
+                      </div>
+                      <StatusBadge status={isTicked ? fStatus : 'Not Started'} />
                     </div>
-                    <StatusBadge status={isTicked ? fStatus : 'Not Started'} />
-                  </div>
 
-                  {isTicked && (
-                    <div className="space-y-2 pl-6">
-                      {log.tasks_completed && log.tasks_completed !== `Completed ${phase.name}` && (
-                        <p className="text-xs text-slate-700">{log.tasks_completed}</p>
-                      )}
-                      {log.github_link && (
-                        <a
-                          href={log.github_link}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline"
-                        >
-                          <Link2 className="w-3.5 h-3.5" /> {log.github_link}
-                        </a>
-                      )}
+                    {isTicked && (
+                      <div className="space-y-2 pl-6">
+                        {log.tasks_completed && log.tasks_completed !== `Completed ${item.title}` && (
+                          <p className="text-xs text-slate-700">{log.tasks_completed}</p>
+                        )}
+                        {log.github_link && (
+                          <a
+                            href={log.github_link}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline"
+                          >
+                            <Link2 className="w-3.5 h-3.5" /> {log.github_link}
+                          </a>
+                        )}
 
-                      <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                        <input
-                          type="text"
-                          value={phaseComments[phase.number] ?? log.faculty_comment ?? ''}
-                          onChange={(e) =>
-                            setPhaseComments((prev) => ({ ...prev, [phase.number]: e.target.value }))
-                          }
-                          placeholder="Optional verification note..."
-                          className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-blue-600"
-                        />
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleVerifyPhase(phase.number, 'Verified')}
-                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold active:scale-95 transition cursor-pointer ${
-                              isVerified
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
-                            }`}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            {isVerified ? 'Verified' : 'Verify'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleVerifyPhase(phase.number, 'Needs Revision')}
-                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold active:scale-95 transition cursor-pointer ${
-                              isRevision
-                                ? 'bg-red-600 text-white'
-                                : 'bg-white text-red-700 border border-red-200 hover:bg-red-50'
-                            }`}
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            Revision
-                          </button>
+                        <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                          <input
+                            type="text"
+                            value={phaseComments[item.id] ?? log.faculty_comment ?? ''}
+                            onChange={(e) =>
+                              setPhaseComments((prev) => ({ ...prev, [item.id]: e.target.value }))
+                            }
+                            placeholder="Optional verification note..."
+                            className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-blue-600"
+                          />
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleVerifyPhase(item.id, 'Verified')}
+                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold active:scale-95 transition cursor-pointer ${
+                                isVerified
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+                              }`}
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              {isVerified ? 'Verified' : 'Verify'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleVerifyPhase(item.id, 'Needs Revision')}
+                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold active:scale-95 transition cursor-pointer ${
+                                isRevision
+                                  ? 'bg-red-600 text-white'
+                                  : 'bg-white text-red-700 border border-red-200 hover:bg-red-50'
+                              }`}
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              Revision
+                            </button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                    )}
+                  </div>
+                );
+              });
+            })()}
           </div>
         </div>
 
@@ -490,9 +505,11 @@ export function FacultyTeamsPage({ user }) {
         <div className="space-y-4">
           {filtered.map((p) => {
             const isOpen = openId === p.id;
+            const pChecklist = getChecklistItems(p);
             const pLogs = logsByProject[String(p.id)] || [];
+            const validIds = new Set(pChecklist.map((i) => i.id));
             const verifiedCount = pLogs.filter(
-              (l) => (l.faculty_status || '').toLowerCase() === 'verified'
+              (l) => validIds.has(Number(l.week_number)) && (l.faculty_status || '').toLowerCase() === 'verified'
             ).length;
 
             return (
@@ -519,7 +536,9 @@ export function FacultyTeamsPage({ user }) {
                         {Math.round(Number(p.progress_percent || 0))}%
                       </span>{' '}
                       &nbsp;•&nbsp; Verified:{' '}
-                      <strong className="tabular-nums text-emerald-700">{verifiedCount}/8</strong>
+                      <strong className="tabular-nums text-emerald-700">
+                        {verifiedCount}/{pChecklist.length}
+                      </strong>
                     </p>
                   </div>
                   <div className="flex items-center gap-2">

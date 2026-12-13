@@ -195,8 +195,18 @@ class VivaStepRequest(BaseModel):
     user_answer: str = ""
 
 
+class ChecklistItemSchema(BaseModel):
+    id: int = Field(..., ge=1)
+    title: str = Field(..., min_length=1, max_length=200)
+    parent_id: Optional[int] = Field(default=None, ge=1)
+
+
+class ChecklistUpdateRequest(BaseModel):
+    items: List[ChecklistItemSchema] = Field(..., min_length=1)
+
+
 class MilestoneToggleRequest(BaseModel):
-    phase_number: int = Field(..., ge=1, le=8)
+    phase_number: int = Field(..., ge=1)
     phase_name: str = ""
     completed: bool = True
     note: str = ""
@@ -204,7 +214,7 @@ class MilestoneToggleRequest(BaseModel):
 
 
 class MilestoneVerifyRequest(BaseModel):
-    phase_number: int = Field(..., ge=1, le=8)
+    phase_number: int = Field(..., ge=1)
     status: str = Field(..., pattern="^(Verified|Needs Revision|Pending Verification)$")
     comment: str = ""
 
@@ -401,6 +411,21 @@ def export_project(project_id: int, fmt: str, user: Dict[str, Any] = Depends(get
             headers={"Content-Disposition": f'attachment; filename="{safe_name}_Blueprint.md"'},
         )
     raise HTTPException(status_code=400, detail="Unsupported export format. Use docx, pptx, or md.")
+
+
+@app.put("/api/projects/{project_id}/checklist")
+def update_project_checklist(
+    project_id: int,
+    req: ChecklistUpdateRequest,
+    user: Dict[str, Any] = Depends(get_current_user),
+):
+    authorize_project_access(project_id, user, require_owner=True)
+    result = database.save_project_checklist(
+        project_id=project_id,
+        items=[item.model_dump() for item in req.items],
+    )
+    result["logs"] = [serialize_dates(l) for l in result["logs"]]
+    return result
 
 
 @app.post("/api/projects/{project_id}/milestones")

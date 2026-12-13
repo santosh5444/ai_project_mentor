@@ -112,3 +112,14 @@ export const PHASES = [
   { number: 7, name: 'Phase 7: Deployment & Containerization' },
   { number: 8, name: 'Phase 8: Project Documentation, PPT & Viva Voce Prep' },
 ];
+
+export function getChecklistItems(project) {
+  if (Array.isArray(project?.checklist) && project.checklist.length > 0) {
+    return project.checklist;
+  }
+  return PHASES.map((p) => ({
+    id: p.number,
+    title: p.name.split(': ').slice(1).join(': '),
+    parent_id: null,
+  }));
+}
