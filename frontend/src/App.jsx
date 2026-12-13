@@ -19,10 +19,11 @@ export default function App() {
   const [nav, setNav] = useState('overview');
   const [loadingProject, setLoadingProject] = useState(false);
 
-  // Restore session from token
+  // Restore session from token (or pre-warm sleeping backend while on Auth screen)
   useEffect(() => {
     const tok = getStoredToken();
     if (!tok) {
+      apiRequest('/api/health').catch(() => {});
       setBooting(false);
       return;
     }

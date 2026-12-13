@@ -49,6 +49,7 @@ app.add_middleware(
     allow_credentials=allow_origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
 )
 
 AUTH_SECRET = os.getenv("AUTH_SECRET", "aapm-capstone-secret-key-change-in-prod").encode("utf-8")
