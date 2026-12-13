@@ -865,7 +865,7 @@ def update_faculty_evaluation(
         cursor.execute("""
             UPDATE projects 
             SET faculty_feedback = ?, status = ?, supervisor_action_items = ?,
-                faculty_score = ?, faculty_score_breakdown = ?, updated_at = CURRENT_TIMESTAMP
+                faculty_score = ?, faculty_score_breakdown = ?, sign_off_date = NULL, updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
         """, (feedback, status, action_items, faculty_score, score_breakdown, project_id))
 

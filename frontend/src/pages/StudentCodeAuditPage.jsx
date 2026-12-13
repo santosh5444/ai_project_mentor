@@ -1,15 +1,41 @@
-import { useState } from 'react';
-import { Check, CheckCircle2, Clock, AlertCircle, Link2, MessageSquare, ChevronDown, ChevronRight } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Link2,
+  MessageSquare,
+  ChevronDown,
+  ChevronRight,
+} from 'lucide-react';
 import { PHASES, apiRequest } from '../api';
 import StatusBadge from '../components/StatusBadge';
 
 export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
-  const [busyPhase, setBusyPhase] = useState(null);
   const [openNotePhase, setOpenNotePhase] = useState(null);
   const [noteDrafts, setNoteDrafts] = useState({});
   const [linkDrafts, setLinkDrafts] = useState({});
+  const [savingNotesPhase, setSavingNotesPhase] = useState(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+
+  // Keep latest logs & sequential mutation queue so rapid checkbox clicks never drop or race
+  const latestLogsRef = useRef(logs || []);
+  const pendingCountRef = useRef(0);
+  const queueRef = useRef(Promise.resolve());
+
+  useEffect(() => {
+    if (pendingCountRef.current === 0) {
+      latestLogsRef.current = logs || [];
+    }
+  }, [logs]);
+
+  useEffect(() => {
+    setOpenNotePhase(null);
+    setNoteDrafts({});
+    setLinkDrafts({});
+    setError('');
+  }, [project?.id]);
 
   if (!project) {
     return (
@@ -19,8 +45,9 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
     );
   }
 
+  const currentLogs = latestLogsRef.current;
   const logByPhase = {};
-  (logs || []).forEach((l) => {
+  currentLogs.forEach((l) => {
     logByPhase[Number(l.week_number)] = l;
   });
 
@@ -30,34 +57,96 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
   ).length;
   const pct = Math.round(Number(project.progress_percent ?? (tickedCount / 8) * 100));
 
-  const saveMilestone = async (phase, completed, customNote, customLink) => {
-    setError('');
-    setNotice('');
-    setBusyPhase(phase.number);
-    try {
-      const existing = logByPhase[phase.number];
-      const data = await apiRequest(`/api/projects/${project.id}/milestones`, {
-        method: 'POST',
-        body: {
-          phase_number: phase.number,
-          phase_name: phase.name,
-          completed,
-          note: customNote !== undefined ? customNote : noteDrafts[phase.number] ?? existing?.tasks_completed ?? '',
-          github_link:
-            customLink !== undefined ? customLink : linkDrafts[phase.number] ?? existing?.github_link ?? '',
-        },
-      });
-      onAuditSaved(data.logs, data.current_phase, data.progress_percent);
-      setNotice(
-        completed
-          ? `Phase ${phase.number} marked completed (${Math.round(data.progress_percent)}% overall).`
-          : `Phase ${phase.number} unchecked (${Math.round(data.progress_percent)}% overall).`
-      );
-    } catch (err) {
-      setError(err.message || 'Failed to update milestone.');
-    } finally {
-      setBusyPhase(null);
+  const computeStats = (nextLogs) => {
+    const doneNums = new Set(
+      nextLogs.map((l) => Number(l.week_number)).filter((n) => n >= 1 && n <= 8)
+    );
+    const nextPercent = Math.round((doneNums.size / 8) * 1000) / 10;
+    const nextPhase = [1, 2, 3, 4, 5, 6, 7, 8].find((n) => !doneNums.has(n)) || 8;
+    return { nextPhase, nextPercent };
+  };
+
+  const applyOptimisticToggle = (phase, completed, nextNote, nextLink) => {
+    const prevLogs = latestLogsRef.current;
+    const existing = prevLogs.find((l) => Number(l.week_number) === phase.number);
+    let nextLogs;
+
+    if (completed) {
+      const updatedItem = existing
+        ? {
+            ...existing,
+            phase_name: phase.name,
+            tasks_completed: nextNote,
+            github_link: nextLink,
+            faculty_status: (existing.faculty_status || '').toLowerCase().includes('revision')
+              ? 'Pending Verification'
+              : existing.faculty_status || 'Pending Verification',
+          }
+        : {
+            id: `temp-${phase.number}`,
+            project_id: project.id,
+            week_number: phase.number,
+            phase_name: phase.name,
+            tasks_completed: nextNote,
+            github_link: nextLink,
+            faculty_status: 'Pending Verification',
+            faculty_comment: '',
+          };
+      nextLogs = existing
+        ? prevLogs.map((l) => (Number(l.week_number) === phase.number ? updatedItem : l))
+        : [...prevLogs, updatedItem].sort((a, b) => Number(a.week_number) - Number(b.week_number));
+    } else {
+      nextLogs = prevLogs.filter((l) => Number(l.week_number) !== phase.number);
     }
+
+    latestLogsRef.current = nextLogs;
+    const { nextPhase, nextPercent } = computeStats(nextLogs);
+    onAuditSaved(nextLogs, nextPhase, nextPercent);
+    return prevLogs;
+  };
+
+  const saveMilestone = (phase, completed, customNote, customLink) => {
+    setError('');
+    const prevLogsSnapshot = [...latestLogsRef.current];
+    const existing = prevLogsSnapshot.find((l) => Number(l.week_number) === phase.number);
+    const note =
+      customNote !== undefined
+        ? customNote
+        : noteDrafts[phase.number] ?? existing?.tasks_completed ?? `Completed ${phase.name}`;
+    const link = customLink !== undefined ? customLink : linkDrafts[phase.number] ?? existing?.github_link ?? '';
+
+    // 1. Instant optimistic UI update (0ms lag)
+    applyOptimisticToggle(phase, completed, note, link);
+
+    // 2. Persist sequentially to avoid race conditions when ticking multiple boxes quickly
+    pendingCountRef.current += 1;
+    const run = queueRef.current.then(async () => {
+      try {
+        const data = await apiRequest(`/api/projects/${project.id}/milestones`, {
+          method: 'POST',
+          body: {
+            phase_number: phase.number,
+            phase_name: phase.name,
+            completed,
+            note,
+            github_link: link,
+          },
+        });
+        pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
+        if (pendingCountRef.current === 0) {
+          latestLogsRef.current = data.logs;
+          onAuditSaved(data.logs, data.current_phase, data.progress_percent);
+        }
+      } catch (err) {
+        pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
+        latestLogsRef.current = prevLogsSnapshot;
+        const { nextPhase, nextPercent } = computeStats(prevLogsSnapshot);
+        onAuditSaved(prevLogsSnapshot, nextPhase, nextPercent);
+        setError(err.message || 'Could not save milestone change. Please try again.');
+      }
+    });
+    queueRef.current = run;
+    return run;
   };
 
   const toggleNotesDrawer = (phase) => {
@@ -66,9 +155,13 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
       setOpenNotePhase(null);
       return;
     }
+    const defaultNote =
+      existing?.tasks_completed && existing.tasks_completed !== `Completed ${phase.name}`
+        ? existing.tasks_completed
+        : '';
     setNoteDrafts((prev) => ({
       ...prev,
-      [phase.number]: prev[phase.number] ?? existing?.tasks_completed ?? '',
+      [phase.number]: prev[phase.number] ?? defaultNote,
     }));
     setLinkDrafts((prev) => ({
       ...prev,
@@ -110,7 +203,7 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
         </div>
         <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
           <div
-            className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+            className="h-full rounded-full bg-emerald-500 transition-all duration-200"
             style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
           />
         </div>
@@ -119,11 +212,6 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
       {error && (
         <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-700 font-medium">
           {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs text-emerald-800 font-semibold">
-          {notice}
         </div>
       )}
 
@@ -136,7 +224,6 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
           const isVerified = isChecked && status.toLowerCase() === 'verified';
           const isRevision = isChecked && status.toLowerCase().includes('revision');
           const cleanTitle = phase.name.split(': ').slice(1).join(': ');
-          const isBusy = busyPhase === phase.number;
           const isNoteOpen = openNotePhase === phase.number;
 
           return (
@@ -156,10 +243,9 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
                 <div className="flex items-start gap-3.5 min-w-0 flex-1">
                   <button
                     type="button"
-                    disabled={isBusy}
                     onClick={() => saveMilestone(phase, !isChecked)}
                     aria-label={isChecked ? `Uncheck Phase ${phase.number}` : `Mark Phase ${phase.number} completed`}
-                    className={`mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition cursor-pointer disabled:opacity-50 ${
+                    className={`mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition active:scale-95 cursor-pointer ${
                       isVerified
                         ? 'bg-emerald-600 border-emerald-600 text-white'
                         : isChecked
@@ -272,15 +358,17 @@ export default function StudentCodeAuditPage({ project, logs, onAuditSaved }) {
                   <div className="sm:col-span-2">
                     <button
                       type="button"
-                      disabled={isBusy}
+                      disabled={savingNotesPhase === phase.number}
                       onClick={async () => {
+                        setSavingNotesPhase(phase.number);
+                        setOpenNotePhase(null);
                         await saveMilestone(
                           phase,
                           true,
                           noteDrafts[phase.number] ?? '',
                           linkDrafts[phase.number] ?? ''
                         );
-                        setOpenNotePhase(null);
+                        setSavingNotesPhase(null);
                       }}
                       className="w-full rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold py-2 px-3 cursor-pointer disabled:opacity-60"
                     >

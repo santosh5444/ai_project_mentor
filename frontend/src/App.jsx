@@ -221,17 +221,21 @@ export default function App() {
                 project={activeProject}
                 logs={activeLogs}
                 onAuditSaved={(newLogs, newPhase, newPercent) => {
-                  setProjectCache((prev) => ({
-                    ...prev,
-                    [currentProjectId]: {
-                      project: {
-                        ...activeProject,
-                        current_phase: newPhase,
-                        progress_percent: newPercent,
+                  setProjectCache((prev) => {
+                    const entry = prev[currentProjectId];
+                    if (!entry) return prev;
+                    return {
+                      ...prev,
+                      [currentProjectId]: {
+                        project: {
+                          ...entry.project,
+                          current_phase: newPhase,
+                          progress_percent: newPercent,
+                        },
+                        logs: newLogs,
                       },
-                      logs: newLogs,
-                    },
-                  }));
+                    };
+                  });
                 }}
               />
             ) : nav === 'chat' ? (

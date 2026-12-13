@@ -14,7 +14,7 @@ import {
 import { PHASES, apiRequest, isSameCollege } from '../api';
 import StatusBadge from '../components/StatusBadge';
 
-function EvaluationStudio({ project, logs, onSaved }) {
+function EvaluationStudio({ project, logs, onLogsUpdated, onProjectUpdated }) {
   const [feedback, setFeedback] = useState(project.faculty_feedback || '');
   const [actionItems, setActionItems] = useState(project.supervisor_action_items || '');
   const [status, setStatus] = useState(project.status || 'In Progress');
@@ -23,8 +23,14 @@ function EvaluationStudio({ project, logs, onSaved }) {
   const [notice, setNotice] = useState('');
 
   const [phaseComments, setPhaseComments] = useState({});
-  const [verifyingPhase, setVerifyingPhase] = useState(null);
   const [verifyErr, setVerifyErr] = useState('');
+
+  useEffect(() => {
+    setFeedback(project.faculty_feedback || '');
+    setActionItems(project.supervisor_action_items || '');
+    setStatus(project.status || 'In Progress');
+    setGrantSignOff(Boolean(project.sign_off_date));
+  }, [project.id, project.faculty_feedback, project.supervisor_action_items, project.status, project.sign_off_date]);
 
   const logByPhase = {};
   (logs || []).forEach((l) => {
@@ -33,10 +39,19 @@ function EvaluationStudio({ project, logs, onSaved }) {
 
   const handleVerifyPhase = async (phaseNumber, nextStatus) => {
     setVerifyErr('');
-    setVerifyingPhase(phaseNumber);
+    const prevLogs = logs || [];
+    const comment = phaseComments[phaseNumber] ?? logByPhase[phaseNumber]?.faculty_comment ?? '';
+
+    // Optimistic instant update (0ms lag, zero card collapse or page spinner)
+    const optimisticLogs = prevLogs.map((l) =>
+      Number(l.week_number) === phaseNumber
+        ? { ...l, faculty_status: nextStatus, faculty_comment: comment }
+        : l
+    );
+    onLogsUpdated(project.id, optimisticLogs);
+
     try {
-      const comment = phaseComments[phaseNumber] ?? logByPhase[phaseNumber]?.faculty_comment ?? '';
-      await apiRequest(`/api/faculty/projects/${project.id}/verify-milestone`, {
+      const data = await apiRequest(`/api/faculty/projects/${project.id}/verify-milestone`, {
         method: 'POST',
         body: {
           phase_number: phaseNumber,
@@ -44,11 +59,12 @@ function EvaluationStudio({ project, logs, onSaved }) {
           comment,
         },
       });
-      await onSaved();
+      if (data?.logs) {
+        onLogsUpdated(project.id, data.logs);
+      }
     } catch (err) {
+      onLogsUpdated(project.id, prevLogs);
       setVerifyErr(err.message || 'Failed to update milestone verification.');
-    } finally {
-      setVerifyingPhase(null);
     }
   };
 
@@ -68,8 +84,19 @@ function EvaluationStudio({ project, logs, onSaved }) {
           grant_sign_off: grantSignOff,
         },
       });
-      setNotice('Saved mentor review and updated student view.');
-      await onSaved();
+      const signStamp = grantSignOff
+        ? project.sign_off_date ||
+          new Date().toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' })
+        : null;
+      onProjectUpdated(project.id, {
+        faculty_feedback: feedback,
+        supervisor_action_items: actionItems,
+        status: grantSignOff ? 'Approved' : status,
+        sign_off_date: signStamp,
+      });
+      setNotice('Saved mentor review and notified student.');
+    } catch (err) {
+      setVerifyErr(err.message || 'Failed to save review.');
     } finally {
       setSaving(false);
     }
@@ -105,12 +132,11 @@ function EvaluationStudio({ project, logs, onSaved }) {
               const isVerified = isTicked && fStatus.toLowerCase() === 'verified';
               const isRevision = isTicked && fStatus.toLowerCase().includes('revision');
               const cleanTitle = phase.name.split(': ').slice(1).join(': ');
-              const isBusy = verifyingPhase === phase.number;
 
               return (
                 <div
                   key={phase.number}
-                  className={`rounded-xl border p-3.5 space-y-2 ${
+                  className={`rounded-xl border p-3.5 space-y-2 transition ${
                     isVerified
                       ? 'bg-emerald-50/50 border-emerald-200'
                       : isRevision
@@ -165,9 +191,8 @@ function EvaluationStudio({ project, logs, onSaved }) {
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
-                            disabled={isBusy}
                             onClick={() => handleVerifyPhase(phase.number, 'Verified')}
-                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-60 ${
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold active:scale-95 transition cursor-pointer ${
                               isVerified
                                 ? 'bg-emerald-600 text-white'
                                 : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
@@ -178,9 +203,8 @@ function EvaluationStudio({ project, logs, onSaved }) {
                           </button>
                           <button
                             type="button"
-                            disabled={isBusy}
                             onClick={() => handleVerifyPhase(phase.number, 'Needs Revision')}
-                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-60 ${
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold active:scale-95 transition cursor-pointer ${
                               isRevision
                                 ? 'bg-red-600 text-white'
                                 : 'bg-white text-red-700 border border-red-200 hover:bg-red-50'
@@ -281,8 +305,8 @@ export function FacultyTeamsPage({ user }) {
   const [joinMsg, setJoinMsg] = useState('');
   const [joinErr, setJoinErr] = useState('');
 
-  const loadTeams = async () => {
-    setLoading(true);
+  const loadTeams = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const data = await apiRequest('/api/projects?scope=mine');
       const list = data.projects || [];
@@ -291,15 +315,28 @@ export function FacultyTeamsPage({ user }) {
         const ids = list.map((p) => p.id).join(',');
         const batch = await apiRequest(`/api/faculty/logs-batch?project_ids=${ids}`);
         setLogsByProject(batch.logs_by_project || {});
+      } else {
+        setLogsByProject({});
       }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadTeams();
+    loadTeams(false);
   }, []);
+
+  const handleLogsUpdated = (projectId, nextLogs) => {
+    setLogsByProject((prev) => ({
+      ...prev,
+      [String(projectId)]: nextLogs,
+    }));
+  };
+
+  const handleProjectUpdated = (projectId, patch) => {
+    setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, ...patch } : p)));
+  };
 
   const handleJoinCode = async (e) => {
     e.preventDefault();
@@ -313,7 +350,7 @@ export function FacultyTeamsPage({ user }) {
       });
       setJoinMsg(data.message);
       setInviteCode('');
-      loadTeams();
+      await loadTeams(true);
     } catch (err) {
       setJoinErr(err.message || 'Invalid code');
     }
@@ -497,7 +534,14 @@ export function FacultyTeamsPage({ user }) {
                   </div>
                 </div>
 
-                {isOpen && <EvaluationStudio project={p} logs={pLogs} onSaved={loadTeams} />}
+                {isOpen && (
+                  <EvaluationStudio
+                    project={p}
+                    logs={pLogs}
+                    onLogsUpdated={handleLogsUpdated}
+                    onProjectUpdated={handleProjectUpdated}
+                  />
+                )}
               </div>
             );
           })}
