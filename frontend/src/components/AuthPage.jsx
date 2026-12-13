@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import {
   Bot,
-  FlaskConical,
+  CheckSquare,
   GraduationCap,
-  FileText,
+  ShieldCheck,
   Lock,
   UserPlus,
   CheckCircle2,
@@ -104,45 +104,49 @@ export default function AuthPage({ onAuthSuccess }) {
       </header>
 
       {/* Main Split Workspace */}
-      <div className="flex-1 flex items-center py-10 px-4 sm:px-6">
+      <div className="flex-1 flex items-center py-10 px-4 sm:px-6 bg-[radial-gradient(ellipse_at_top_left,_rgba(37,99,235,0.06),_transparent_55%)]">
         <div className="max-w-6xl w-full mx-auto grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           {/* Left Editorial Product Overview */}
           <div className="lg:col-span-6 space-y-6">
-            <div className="space-y-3">
+            <div className="space-y-3.5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/80 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-800">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+                Student &amp; Mentor Project Workspace
+              </div>
               <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
-                Structured project planning, technical audits, and faculty mentorship in one workspace.
+                Plan projects, track custom milestones, and collaborate with mentors in one workspace.
               </h1>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
-                Built for university engineering teams and faculty advisors to manage proposals, architecture blueprints, weekly milestone code reviews, automated test suites, and viva voce readiness.
+                Built for students, college faculty, and industry mentors to generate architecture blueprints, export AI builder context packs, verify checklists, practice AI Q&amp;A, and grant viva clearance.
               </p>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-3.5 pt-2">
+            <div className="grid sm:grid-cols-2 gap-3.5 pt-1">
               {[
                 {
                   icon: Bot,
-                  title: 'Multi-Agent Blueprints',
-                  desc: 'Scope, tech stack, 8-phase roadmap, risk matrix, and UML diagrams.',
+                  title: 'AI Blueprints & Context Pack',
+                  desc: 'Scope, tech stack, UML diagrams, and 1-click AI Context Pack for any AI assistant.',
                 },
                 {
-                  icon: FlaskConical,
-                  title: 'Code Audit & Pytest',
-                  desc: 'Automated weekly milestone reviews and downloadable test suites.',
+                  icon: CheckSquare,
+                  title: 'Editable Progress Checklist',
+                  desc: 'Tick phases, add custom sub-tasks, attach links, and track completion in real time.',
                 },
                 {
                   icon: GraduationCap,
-                  title: 'Mock Viva Simulator',
-                  desc: '5-round external examiner Q&A with structured rubric scoring.',
+                  title: 'AI Chat & Mock Viva',
+                  desc: 'Everyday coding & study help plus 5-round external examiner viva rehearsal.',
                 },
                 {
-                  icon: FileText,
-                  title: 'Faculty Evaluation Studio',
-                  desc: '100-mark university rubric grading, action items, and viva clearance.',
+                  icon: ShieldCheck,
+                  title: 'Mentor Verification Portal',
+                  desc: 'Faculty & company mentors verify milestones, share remarks, and grant clearance.',
                 },
               ].map(({ icon: Icon, title, desc }) => (
                 <div
                   key={title}
-                  className="bg-white border border-slate-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                  className="bg-white border border-slate-200 hover:border-slate-300 rounded-2xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition"
                 >
                   <div className="flex items-center gap-2.5 mb-1.5">
                     <div className="p-1.5 rounded-lg bg-blue-50 text-blue-700">
@@ -155,12 +159,12 @@ export default function AuthPage({ onAuthSuccess }) {
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 pt-1">
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Role-based Student &amp; Faculty Portals
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 pt-1">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Student &amp; Mentor (Faculty / Industry) Portals
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> DOCX, PPTX &amp; Markdown Exports
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> AI Context Pack, DOCX, PPTX &amp; MD Exports
               </span>
             </div>
           </div>
@@ -170,11 +174,11 @@ export default function AuthPage({ onAuthSuccess }) {
             <div className="max-w-md mx-auto bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8">
               <div className="mb-5">
                 <h2 className="text-lg font-extrabold text-slate-900">
-                  {tab === 'signin' ? 'Sign in to your workspace' : 'Create your academic account'}
+                  {tab === 'signin' ? 'Sign in to your workspace' : 'Create your workspace account'}
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
                   {tab === 'signin'
-                    ? 'Access your capstone projects, reviews, and mentor tools.'
+                    ? 'Access your projects, progress checklist, and mentor tools.'
                     : 'Register as a Student or Mentor (Faculty / Industry).'}
                 </p>
               </div>
@@ -233,7 +237,7 @@ export default function AuthPage({ onAuthSuccess }) {
                       required
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
-                      placeholder="Enter username or institutional email"
+                      placeholder="Enter username or email"
                       className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/15 focus:border-blue-600"
                     />
                   </div>
@@ -364,7 +368,7 @@ export default function AuthPage({ onAuthSuccess }) {
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
             <span className="font-bold text-slate-800">AI Academic Project Mentor</span>
             <span className="text-slate-300">•</span>
-            <span>Student &amp; Faculty Capstone Platform</span>
+            <span>Student &amp; Mentor Project Platform</span>
           </div>
           <div className="flex items-center gap-4">
             <button
