@@ -253,7 +253,7 @@ export default function App() {
           ) : nav === 'teams' ? (
             <FacultyTeamsPage user={user} />
           ) : (
-            <FacultyRegistryPage />
+            <FacultyRegistryPage user={user} />
           )}
         </main>
       </div>

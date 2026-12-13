@@ -14,7 +14,7 @@ import {
   UserCheck,
   PlusCircle,
 } from 'lucide-react';
-import { PHASES, apiRequest } from '../api';
+import { PHASES, apiRequest, formatFacultyOption, isSameCollege, sortFacultyByCollege } from '../api';
 import StatusBadge from '../components/StatusBadge';
 import VelocityChart from '../components/VelocityChart';
 
@@ -105,9 +105,9 @@ export default function StudentOverviewPage({
   const openFacultyEditor = async () => {
     if (!editingFaculty && facultyList.length === 0) {
       const data = await apiRequest('/api/faculty').catch(() => ({ faculty: [] }));
-      const list = data.faculty || [];
-      setFacultyList(list);
-      setSelectedFacultyId(project.faculty_id ? String(project.faculty_id) : list[0]?.id ? String(list[0].id) : '');
+      const sorted = sortFacultyByCollege(data.faculty || [], user.college);
+      setFacultyList(sorted);
+      setSelectedFacultyId(project.faculty_id ? String(project.faculty_id) : sorted[0]?.id ? String(sorted[0].id) : '');
     } else if (!editingFaculty) {
       setSelectedFacultyId(project.faculty_id ? String(project.faculty_id) : facultyList[0]?.id ? String(facultyList[0].id) : '');
     }
@@ -246,7 +246,15 @@ export default function StudentOverviewPage({
           </div>
           <div className="text-xs text-slate-500 mt-0.5 truncate">
             {project.faculty_dept || 'Assign an advisor'}
+            {project.faculty_college ? ` • ${project.faculty_college}` : ''}
           </div>
+          {project.faculty_college &&
+            project.student_college &&
+            !isSameCollege(project.faculty_college, project.student_college) && (
+              <span className="inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                Cross-College Advisor
+              </span>
+            )}
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
@@ -275,7 +283,7 @@ export default function StudentOverviewPage({
           >
             {facultyList.map((f) => (
               <option key={f.id} value={f.id}>
-                {f.full_name} — {f.department || 'Engineering'}
+                {formatFacultyOption(f, user.college)}
               </option>
             ))}
           </select>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, KeyRound, Save, Search } from 'lucide-react';
-import { apiRequest } from '../api';
+import { apiRequest, isSameCollege } from '../api';
 import StatusBadge from '../components/StatusBadge';
 import MarkdownView from '../components/MarkdownView';
 
@@ -379,11 +379,17 @@ export function FacultyTeamsPage({ user }) {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900">
-                      #{p.id} — {p.title}
+                    <h3 className="text-base font-extrabold text-slate-900 flex flex-wrap items-center gap-2">
+                      <span>#{p.id} — {p.title}</span>
+                      {p.student_college && user.college && !isSameCollege(p.student_college, user.college) && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          Cross-College ({p.student_college})
+                        </span>
+                      )}
                     </h3>
                     <p className="text-xs text-slate-600 mt-1">
-                      Team: <strong>{p.team_members || p.student_name}</strong> &nbsp;•&nbsp; Phase{' '}
+                      Team: <strong>{p.team_members || p.student_name}</strong>
+                      {p.student_college ? ` (${p.student_college})` : ''} &nbsp;•&nbsp; Phase{' '}
                       {p.current_phase}/8 &nbsp;•&nbsp; Progress:{' '}
                       <span className="tabular-nums">{Math.round(Number(p.progress_percent || 0))}%</span> &nbsp;•&nbsp;
                       Score: <strong className="tabular-nums">{p.faculty_score ?? 'Pending'}/100</strong>
@@ -418,9 +424,10 @@ export function FacultyTeamsPage({ user }) {
   );
 }
 
-export function FacultyRegistryPage() {
+export function FacultyRegistryPage({ user }) {
   const [projects, setProjects] = useState([]);
   const [search, setSearch] = useState('');
+  const [collegeFilter, setCollegeFilter] = useState('all');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -430,12 +437,24 @@ export function FacultyRegistryPage() {
   }, []);
 
   const visible = projects.filter((p) => {
+    if (collegeFilter === 'mine' && user?.college && !isSameCollege(p.student_college, user.college)) {
+      return false;
+    }
+    if (
+      collegeFilter === 'cross' &&
+      (!p.student_college || !p.faculty_college || isSameCollege(p.student_college, p.faculty_college))
+    ) {
+      return false;
+    }
+
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
       p.title.toLowerCase().includes(q) ||
       (p.student_name || '').toLowerCase().includes(q) ||
-      (p.faculty_name || '').toLowerCase().includes(q)
+      (p.faculty_name || '').toLowerCase().includes(q) ||
+      (p.student_college || '').toLowerCase().includes(q) ||
+      (p.faculty_college || '').toLowerCase().includes(q)
     );
   });
 
@@ -444,7 +463,9 @@ export function FacultyRegistryPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">Department Capstone Registry</h1>
-          <p className="text-sm text-slate-500 mt-0.5">All registered student capstone proposals across the department.</p>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Registered student projects across your institution and cross-college mentorships.
+          </p>
         </div>
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -452,10 +473,31 @@ export function FacultyRegistryPage() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search projects, students, advisors..."
+            placeholder="Search projects, students, colleges..."
             className="rounded-xl border border-slate-300 bg-white pl-8 pr-3.5 py-2 text-xs w-64 focus:outline-none focus:border-blue-600"
           />
         </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: 'all', label: 'All Projects' },
+          ...(user?.college ? [{ id: 'mine', label: `My College (${user.college})` }] : []),
+          { id: 'cross', label: 'Cross-College Mentorships' },
+        ].map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            onClick={() => setCollegeFilter(f.id)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+              collegeFilter === f.id
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
       </div>
 
       {loading ? (
@@ -466,25 +508,40 @@ export function FacultyRegistryPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {visible.map((ap) => (
-            <div
-              key={ap.id}
-              className="bg-white border border-slate-200 rounded-2xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-slate-900">
-                  #{ap.id} — {ap.title}
-                </h3>
-                <StatusBadge status={ap.status} signOffDate={ap.sign_off_date} />
+          {visible.map((ap) => {
+            const cross =
+              ap.student_college &&
+              ap.faculty_college &&
+              !isSameCollege(ap.student_college, ap.faculty_college);
+            return (
+              <div
+                key={ap.id}
+                className="bg-white border border-slate-200 rounded-2xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-bold text-slate-900">
+                      #{ap.id} — {ap.title}
+                    </h3>
+                    {cross && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        Cross-College
+                      </span>
+                    )}
+                  </div>
+                  <StatusBadge status={ap.status} signOffDate={ap.sign_off_date} />
+                </div>
+                <div className="text-xs text-slate-600 mt-1.5">
+                  Student: <strong>{ap.student_name}</strong>
+                  {ap.student_college ? ` (${ap.student_college})` : ''} &nbsp;•&nbsp; Advisor:{' '}
+                  <strong>{ap.faculty_name || 'Unassigned'}</strong>
+                  {ap.faculty_college ? ` (${ap.faculty_college})` : ''} &nbsp;•&nbsp; Progress:{' '}
+                  <span className="tabular-nums">{Math.round(Number(ap.progress_percent || 0))}%</span> (Phase{' '}
+                  {ap.current_phase}/8)
+                </div>
               </div>
-              <div className="text-xs text-slate-600 mt-1.5">
-                Student: <strong>{ap.student_name}</strong> &nbsp;•&nbsp; Advisor:{' '}
-                <strong>{ap.faculty_name || 'Unassigned'}</strong> &nbsp;•&nbsp; Progress:{' '}
-                <span className="tabular-nums">{Math.round(Number(ap.progress_percent || 0))}%</span> (Phase{' '}
-                {ap.current_phase}/8)
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

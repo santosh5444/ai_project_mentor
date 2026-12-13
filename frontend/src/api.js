@@ -65,6 +65,31 @@ export async function downloadProjectExport(projectId, fmt, filename) {
   URL.revokeObjectURL(url);
 }
 
+export function isSameCollege(a, b) {
+  const ca = (a || '').trim().toLowerCase();
+  const cb = (b || '').trim().toLowerCase();
+  return Boolean(ca && cb && ca === cb);
+}
+
+export function sortFacultyByCollege(list = [], studentCollege = '') {
+  return [...list].sort((a, b) => {
+    const aSame = isSameCollege(a.college, studentCollege) ? 0 : 1;
+    const bSame = isSameCollege(b.college, studentCollege) ? 0 : 1;
+    if (aSame !== bSame) return aSame - bSame;
+    return (a.full_name || '').localeCompare(b.full_name || '');
+  });
+}
+
+export function formatFacultyOption(f, studentCollege = '') {
+  const col = (f.college || '').trim();
+  const tag = col
+    ? isSameCollege(col, studentCollege)
+      ? `${col} • Same College`
+      : `${col} • External`
+    : 'External';
+  return `${f.full_name} — ${f.department || 'Engineering'} (${tag})`;
+}
+
 export const PHASES = [
   { number: 1, name: 'Phase 1: Problem Identification & Literature Survey' },
   { number: 2, name: 'Phase 2: Requirement Gathering & SRS Specification' },

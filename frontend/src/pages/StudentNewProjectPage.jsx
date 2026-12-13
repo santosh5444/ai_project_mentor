@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Rocket, Layers } from 'lucide-react';
-import { apiRequest } from '../api';
+import { apiRequest, formatFacultyOption, sortFacultyByCollege } from '../api';
 
 const SAMPLES = [
   {
@@ -32,12 +32,22 @@ export default function StudentNewProjectPage({ user, onProjectCreated }) {
   useEffect(() => {
     apiRequest('/api/faculty')
       .then((data) => {
-        const list = data.faculty || [];
-        setFacultyList(list);
-        if (list.length > 0) setFacultyId(String(list[0].id));
+        const sorted = sortFacultyByCollege(data.faculty || [], user.college);
+        setFacultyList(sorted);
+        const sameCollegeFac = sorted.find(
+          (f) =>
+            user.college &&
+            f.college &&
+            f.college.trim().toLowerCase() === user.college.trim().toLowerCase()
+        );
+        if (sameCollegeFac) {
+          setFacultyId(String(sameCollegeFac.id));
+        } else {
+          setFacultyId('');
+        }
       })
       .catch(() => setFacultyList([]));
-  }, []);
+  }, [user.college]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -116,19 +126,24 @@ export default function StudentNewProjectPage({ user, onProjectCreated }) {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Assign Faculty Advisor</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Assign Faculty Advisor <span className="text-slate-400 font-normal">(Same or Cross-College)</span>
+            </label>
             <select
               value={facultyId}
               onChange={(e) => setFacultyId(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-blue-600"
             >
-              {facultyList.length === 0 && <option value="">No faculty available</option>}
+              <option value="">Unassigned — Connect later via Invite Code (PRJ-XXXX)</option>
               {facultyList.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.full_name} — {f.department || 'Engineering'}
+                  {formatFacultyOption(f, user.college)}
                 </option>
               ))}
             </select>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Same-college advisors appear first. If your advisor is from another college or hasn&apos;t registered yet, select an external advisor or leave unassigned and share your project invite code.
+            </p>
           </div>
         </div>
 
